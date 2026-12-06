@@ -1,0 +1,195 @@
+﻿using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
+
+/// <summary>
+///     A <see cref="DelegatingHandler" /> that signs outgoing requests with AWS Signature Version 4 so they
+///     can be authenticated by AWS services such as Route 53.
+/// </summary>
+/// <seealso href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html" />
+public sealed class AwsSigV4Handler : DelegatingHandler
+{
+    private readonly ILogger<AwsSigV4Handler> _logger;
+    private readonly AwsSigV4Options _options;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="AwsSigV4Handler" /> class.
+    /// </summary>
+    /// <param name="logger">The logger used for diagnostics.</param>
+    /// <param name="options">The credentials, region and service name used to sign requests.</param>
+    public AwsSigV4Handler(ILogger<AwsSigV4Handler> logger, IOptions<AwsSigV4Options> options)
+    {
+        _logger = logger;
+        _options = options.Value;
+    }
+
+    /// <summary>
+    ///     Adds the <c>x-amz-date</c>, <c>x-amz-content-sha256</c>, optional <c>x-amz-security-token</c> and
+    ///     <c>Authorization</c> headers to <paramref name="request" />, then forwards it to the inner handler.
+    /// </summary>
+    /// <param name="request">The request to sign. Its <see cref="HttpRequestMessage.RequestUri" /> must be set.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The response from the inner handler.</returns>
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        DateTime now = DateTime.UtcNow;
+        String amzDate = now.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+        String dateStamp = now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+
+        Byte[] body = request.Content switch
+        {
+            { } httpContent => await httpContent.ReadAsByteArrayAsync(cancellationToken),
+            null => []
+        };
+        String payloadHash = Hex(SHA256.HashData(body));
+        Uri uri = request.RequestUri ??
+                  throw new InvalidOperationException("The request must have an absolute RequestUri to be signed.");
+
+        request.Headers.Host = uri.Host;
+        request.Headers.TryAddWithoutValidation("x-amz-date", amzDate);
+        request.Headers.TryAddWithoutValidation("x-amz-content-sha256", payloadHash);
+        if (!String.IsNullOrEmpty(_options.SessionToken))
+            request.Headers.TryAddWithoutValidation("x-amz-security-token", _options.SessionToken);
+
+        // Signed headers: host + x-amz-* (lowercase, sorted)
+        SortedDictionary<String, String> headers = new(StringComparer.Ordinal)
+        {
+            ["host"] = uri.Host,
+            ["x-amz-content-sha256"] = payloadHash,
+            ["x-amz-date"] = amzDate
+        };
+        if (!String.IsNullOrEmpty(_options.SessionToken)) headers["x-amz-security-token"] = _options.SessionToken;
+
+        String canonicalRequest =
+            GetCanonicalRequest(request.Method, uri, headers, payloadHash, out String signedHeaders);
+
+        String scope = String.Join('/', dateStamp, _options.Region, _options.Service, "aws4_request");
+        Byte[] requestHash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalRequest));
+        String stringToSign = String.Join('\n', "AWS4-HMAC-SHA256", amzDate, scope, Hex(requestHash));
+
+        Byte[] secret = Encoding.UTF8.GetBytes("AWS4" + _options.SecretAccessKey);
+        Byte[] dateKey = Hmac(secret, dateStamp);
+        Byte[] regionKey = Hmac(dateKey, _options.Region);
+        Byte[] serviceKey = Hmac(regionKey, _options.Service);
+        Byte[] signingKey = Hmac(serviceKey, "aws4_request");
+        Byte[] signatureBytes = Hmac(signingKey, stringToSign);
+        String signature = Hex(signatureBytes);
+
+        String authorizationValue =
+            $"AWS4-HMAC-SHA256 Credential={_options.AccessKeyId}/{scope}, SignedHeaders={signedHeaders}, Signature={signature}";
+        request.Headers.TryAddWithoutValidation("Authorization", authorizationValue);
+
+        HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+        if (response.IsSuccessStatusCode) return response;
+
+        String responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+        _logger.LogWarning("{Method} {Uri} returned {StatusCode}: {Body}", request.Method, uri,
+            (Int32)response.StatusCode, responseBody);
+        return response;
+    }
+
+    /// <summary>
+    ///     Builds the SigV4 canonical request: the HTTP method, canonical URI, canonical query string, canonical
+    ///     headers, signed header names and payload hash, each separated by a newline.
+    /// </summary>
+    /// <remarks>
+    ///     Each canonical header line ends with a newline, which produces the blank line that precedes the signed
+    ///     header list. The URI path is used as-is, since Route 53 paths need no additional encoding.
+    ///     See
+    ///     <see
+    ///         href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html#create-canonical-request" />
+    ///     .
+    /// </remarks>
+    /// <param name="method">The HTTP method of the request.</param>
+    /// <param name="uri">The request URI.</param>
+    /// <param name="headers">The headers to sign, keyed by lowercase name and sorted by name.</param>
+    /// <param name="payloadHash">The lowercase hexadecimal SHA-256 hash of the request body.</param>
+    /// <param name="signedHeaders">
+    ///     When this method returns, the semicolon-delimited list of signed header names, which must also appear
+    ///     in the <c>SignedHeaders</c> component of the <c>Authorization</c> header.
+    /// </param>
+    /// <returns>The canonical request string to be hashed into the string to sign.</returns>
+    private static String GetCanonicalRequest(HttpMethod method, Uri uri, SortedDictionary<String, String> headers,
+        String payloadHash, out String signedHeaders)
+    {
+        signedHeaders = String.Join(';', headers.Keys);
+
+        String canonicalHeaders = String.Concat(headers.Select(header => $"{header.Key}:{header.Value.Trim()}\n"));
+        String canonicalRequest = String.Join('\n', method.Method, uri.AbsolutePath, GetCanonicalQuery(uri),
+            canonicalHeaders, signedHeaders, payloadHash);
+
+        return canonicalRequest;
+    }
+
+    /// <summary>
+    ///     Builds the canonical query string for the SigV4 canonical request: each parameter name and value is
+    ///     URI-encoded, the pairs are sorted by name (then value) using ordinal comparison, and they are joined as
+    ///     <c>name=value</c> with '&amp;'. A parameter without a value is emitted as <c>name=</c>.
+    /// </summary>
+    /// <remarks>
+    ///     See
+    ///     <see
+    ///         href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html#create-canonical-request" />
+    ///     (CanonicalQueryString).
+    /// </remarks>
+    /// <param name="uri">The request URI whose query string is canonicalized.</param>
+    /// <returns>The canonical query string, or an empty string when the URI has no query.</returns>
+    private static String GetCanonicalQuery(Uri uri)
+    {
+        IEnumerable<String> value = uri.Query
+            // Trim the query parameter string's leading '?' value
+            .TrimStart('?')
+            // Split the query string into individual query parameter strings by splitting on '&' character
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            // Map each query parameter string to a key-value pair by splitting by '=' character
+            .Select(queryParameter => queryParameter.Split('=', 2))
+            // Map each split query parameter to a key and value
+            .Select(queryParameters => (
+                K: Uri.EscapeDataString(Uri.UnescapeDataString(queryParameters[0])),
+                V: Uri.EscapeDataString(Uri.UnescapeDataString(queryParameters.Length switch
+                {
+                    > 1 => queryParameters[1],
+                    _ => String.Empty
+                })))
+            )
+            // Order the query parameter key-value pairs by key, then by value
+            .OrderBy(pair => pair.K, StringComparer.Ordinal).ThenBy(pair => pair.V, StringComparer.Ordinal)
+            // Map each query parameter key-value pair to a key=value string
+            .Select(pair => String.Join('=', pair.K, pair.V));
+        // Join the query parameter key-value pairs by joining on '&' character
+        return String.Join('&', value);
+    }
+
+    /// <summary>
+    ///     Computes an HMAC-SHA256 of <paramref name="data" /> (UTF-8 encoded) using <paramref name="key" />.
+    ///     Chained to derive the SigV4 signing key and to produce the final signature.
+    /// </summary>
+    /// <remarks>
+    ///     See
+    ///     <see
+    ///         href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html#derive-signing-key" />
+    ///     .
+    /// </remarks>
+    /// <param name="key">The HMAC key.</param>
+    /// <param name="data">The text to authenticate.</param>
+    /// <returns>The raw 32-byte HMAC.</returns>
+    private static Byte[] Hmac(Byte[] key, String data)
+    {
+        return HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(data));
+    }
+
+    /// <summary>
+    ///     Converts bytes to a lowercase hexadecimal string, the encoding SigV4 requires for hashes and the final signature.
+    /// </summary>
+    /// <param name="key">The bytes to encode.</param>
+    /// <returns>The lowercase hexadecimal representation of <paramref name="key" />.</returns>
+    private static String Hex(Byte[] key)
+    {
+        return Convert.ToHexStringLower(key);
+    }
+}

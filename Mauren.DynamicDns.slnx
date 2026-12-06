@@ -1,0 +1,12 @@
+<Solution>
+    <Folder Name="/Solution Items/">
+        <File Path=".editorconfig"/>
+        <File Path="global.json"/>
+        <File Path="NuGet.Config"/>
+        <File Path="README.md"/>
+    </Folder>
+    <Project Path="src/Mauren.DynamicDns.Core/Mauren.DynamicDns.Core.csproj"/>
+    <Project Path="src/Mauren.DynamicDns.Host/Mauren.DynamicDns.Host.csproj"/>
+    <Project Path="src/Mauren.DynamicDns.Infrastructure/Mauren.DynamicDns.Infrastructure.csproj"/>
+    <Project Path="test/Mauren.DynamicDns.Tests/Mauren.DynamicDns.Tests.csproj"/>
+</Solution>
