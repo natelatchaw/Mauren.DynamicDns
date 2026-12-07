@@ -14,8 +14,19 @@ namespace Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 /// </summary>
 public class Route53DnsProvider : IDnsProvider
 {
+    /// <summary>
+    ///     The Route 53 REST API client used to query and update record sets.
+    /// </summary>
     private readonly Route53Client _client;
+
+    /// <summary>
+    ///     The logger used to record Route 53 update diagnostics.
+    /// </summary>
     private readonly ILogger<Route53DnsProvider> _logger;
+
+    /// <summary>
+    ///     The Route 53 options supplying the hosted zone ID and record TTL.
+    /// </summary>
     private readonly IOptions<Route53Options> _options;
 
     /// <summary>
@@ -33,6 +44,10 @@ public class Route53DnsProvider : IDnsProvider
     }
 
     /// <inheritdoc />
+    /// <exception cref="NotSupportedException">
+    ///     <paramref name="addressFamily" /> is neither <see cref="AddressFamily.InterNetwork" />,
+    ///     <see cref="AddressFamily.InterNetworkV6" />, nor <see langword="null" />.
+    /// </exception>
     public async Task<IPAddress?> GetCurrentRecordIpAsync(String recordName, AddressFamily? addressFamily = null,
         CancellationToken cancellationToken = default)
     {
@@ -51,6 +66,7 @@ public class Route53DnsProvider : IDnsProvider
     }
 
     /// <inheritdoc />
+    /// <exception cref="NotSupportedException"><paramref name="value" /> is neither IPv4 nor IPv6.</exception>
     public async Task UpdateRecordIpAsync(String recordName, IPAddress value,
         CancellationToken cancellationToken = default)
     {
@@ -69,6 +85,9 @@ public class Route53DnsProvider : IDnsProvider
     /// <summary>
     ///     Reads the first value of the record set matching <paramref name="recordName" /> and <paramref name="recordType" />.
     /// </summary>
+    /// <param name="recordName">The DNS record name to look up.</param>
+    /// <param name="recordType">The DNS record type to query (for example <c>A</c> or <c>AAAA</c>).</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The record's address, or <see langword="null" /> when no such record set (or value) exists.</returns>
     private async Task<IPAddress?> GetRecordIpAsync(String recordName, String recordType,
         CancellationToken cancellationToken)
@@ -103,6 +122,9 @@ public class Route53DnsProvider : IDnsProvider
     /// <summary>
     ///     Builds an UPSERT change batch for a single record, using <c>A</c> for IPv4 and <c>AAAA</c> for IPv6.
     /// </summary>
+    /// <param name="recordName">The DNS record name to upsert.</param>
+    /// <param name="address">The IPv4 or IPv6 address to write to the record.</param>
+    /// <returns>A <see cref="ChangeResourceRecordSetsRequest" /> configured with a single <c>UPSERT</c> change.</returns>
     /// <exception cref="NotSupportedException"><paramref name="address" /> is neither IPv4 nor IPv6.</exception>
     private ChangeResourceRecordSetsRequest CreateUpdateRequest(String recordName, IPAddress address)
     {

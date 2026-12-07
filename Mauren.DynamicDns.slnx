@@ -4,7 +4,9 @@
         <File Path="global.json"/>
         <File Path="NuGet.Config"/>
         <File Path="README.md"/>
+        <File Path="TODO.md"/>
     </Folder>
+    <Project Path="src/Mauren.DynamicDns.Application/Mauren.DynamicDns.Application.csproj"/>
     <Project Path="src/Mauren.DynamicDns.Core/Mauren.DynamicDns.Core.csproj"/>
     <Project Path="src/Mauren.DynamicDns.Host/Mauren.DynamicDns.Host.csproj"/>
     <Project Path="src/Mauren.DynamicDns.Infrastructure/Mauren.DynamicDns.Infrastructure.csproj"/>

@@ -27,7 +27,7 @@ public sealed class InfrastructureRegistrationTests
     {
         ServiceCollection services = new();
         services.AddLogging();
-        services.AddDynamicDnsInfrastructure(configuration, configure ?? (o =>
+        services.AddInfrastructureServices(configuration, configure ?? (o =>
         {
             o.DnsProvider = DnsProvider.Route53;
             o.PublicIpProvider = PublicIpProvider.Ipify;

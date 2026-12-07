@@ -1,0 +1,127 @@
+﻿@using Mauren.DynamicDns.Application.Abstractions.Messaging
+@using Mauren.DynamicDns.Application.Features.Providers
+@using Mauren.DynamicDns.Core.Entities
+@using Mauren.DynamicDns.Host.Features.Providers.Cloudflare
+@using Mauren.DynamicDns.Host.Features.Providers.Components
+@using Mauren.DynamicDns.Host.Features.Providers.Route53
+@using Mauren.DynamicDns.Host.Features.Shared
+@attribute [Route(Routes.Providers.CreateTemplate)]
+@inject NavigationManager Navigation
+@inject IDispatcher Dispatcher
+
+<PageTitle>Add @_providerType Account</PageTitle>
+
+<div class="d-flex flex-column gap-3">
+
+    <h1 class="h3 mb-0">Add @_providerType Account</h1>
+
+    @if (!String.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <Alert Variant="danger" IsDismissible="true">@_errorMessage</Alert>
+    }
+
+    <EditForm FormName="@FormName" Model="Model" OnValidSubmit="HandleValidSubmitAsync"
+              class="d-flex flex-column gap-3">
+
+        <DataAnnotationsValidator/>
+
+        <ProviderAccountFormFields Model="Model"/>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-outline-secondary" href="@Routes.Providers.Root">Cancel</a>
+        </div>
+
+    </EditForm>
+
+</div>
+
+@code {
+
+    /// <summary>
+    ///     The provider slug captured from the route template (for example <c>route53</c> or <c>cloudflare</c>).
+    /// </summary>
+    [Parameter]
+    public String Provider { get; set; } = String.Empty;
+
+    /// <summary>
+    ///     Form-bound model populated when submitting credentials for an AWS Route 53 account.
+    /// </summary>
+    [SupplyParameterFromForm(FormName = "create-route53", Name = "Model")]
+    private Route53AccountFormModel? Route53 { get; set; }
+
+    /// <summary>
+    ///     Form-bound model populated when submitting credentials for a Cloudflare account.
+    /// </summary>
+    [SupplyParameterFromForm(FormName = "create-cloudflare", Name = "Model")]
+    private CloudflareAccountFormModel? Cloudflare { get; set; }
+
+    /// <summary>
+    ///     The parsed <see cref="ProviderType" /> corresponding to <see cref="Provider" />.
+    /// </summary>
+    private ProviderType _providerType;
+
+    /// <summary>
+    ///     Optional error message displayed when account creation fails.
+    /// </summary>
+    private String? _errorMessage;
+
+    /// <summary>
+    ///     Gets the static SSR form handler name matching the active <see cref="_providerType" />.
+    /// </summary>
+    private String FormName => _providerType switch
+    {
+        ProviderType.Route53 => "create-route53",
+        ProviderType.Cloudflare => "create-cloudflare",
+        _ => String.Empty,
+    };
+
+    /// <summary>
+    ///     Gets the active concrete <see cref="ProviderAccountFormModel" /> bound to the form.
+    /// </summary>
+    private ProviderAccountFormModel Model => _providerType switch
+    {
+        ProviderType.Route53 => Route53!,
+        ProviderType.Cloudflare => Cloudflare!,
+        _ => throw new InvalidOperationException($"Unsupported provider '{_providerType}'"),
+    };
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (!Enum.TryParse(Provider, ignoreCase: true, out _providerType))
+        {
+            Navigation.NavigateTo(Routes.Providers.Root);
+            return;
+        }
+
+        switch (_providerType)
+        {
+            case ProviderType.Route53:
+                Route53 ??= new Route53AccountFormModel();
+                break;
+            case ProviderType.Cloudflare:
+                Cloudflare ??= new CloudflareAccountFormModel();
+                break;
+        }
+    }
+
+    /// <summary>
+    ///     Dispatches <see cref="CreateProviderAccountCommand" /> for the submitted form model and navigates back on success.
+    /// </summary>
+    private async Task HandleValidSubmitAsync()
+    {
+        _errorMessage = null;
+        CreateProviderAccountCommand command = new(Model.Name, Model.ToCredential());
+        Result result = await Dispatcher.DispatchAsync(command);
+
+        if (result.Error is { } error)
+        {
+            _errorMessage = error;
+            return;
+        }
+
+        Navigation.NavigateTo(Routes.Providers.Root);
+    }
+
+}

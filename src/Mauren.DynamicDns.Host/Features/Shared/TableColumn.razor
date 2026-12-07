@@ -1,0 +1,56 @@
+﻿@if (IsHeader)
+{
+    <th scope="@ScopeValue">@ChildContent</th>
+}
+else
+{
+    <td>@ChildContent</td>
+}
+
+@code {
+
+    /// <summary>
+    ///     Maps <see cref="Scope" /> to its corresponding HTML <c>scope</c> attribute value, or <see langword="null" /> when unspecified.
+    /// </summary>
+    private String? ScopeValue => Scope switch
+    {
+            ColumnScope.Column => "col",
+            ColumnScope.Row => "row",
+            _ => null,
+    };
+
+    /// <summary>
+    ///     The content rendered inside the table cell.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    ///     When <see langword="true" />, renders a <c>&lt;th&gt;</c> header cell; otherwise renders a <c>&lt;td&gt;</c> data cell.
+    /// </summary>
+    [Parameter]
+    public Boolean IsHeader { get; set; } = false;
+
+    /// <summary>
+    ///     The accessibility scope applied to a header cell's <c>scope</c> attribute.
+    /// </summary>
+    [Parameter]
+    public ColumnScope? Scope { get; set; }
+
+    /// <summary>
+    ///     Specifies whether a header cell applies to a column or a row.
+    /// </summary>
+    public enum ColumnScope
+    {
+        /// <summary>
+        ///     The header applies to a table column (<c>scope="col"</c>).
+        /// </summary>
+        Column,
+
+        /// <summary>
+        ///     The header applies to a table row (<c>scope="row"</c>).
+        /// </summary>
+        Row,
+    }
+
+}

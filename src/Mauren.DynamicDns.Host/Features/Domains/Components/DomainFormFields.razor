@@ -1,0 +1,68 @@
+﻿@using Mauren.DynamicDns.Application.Features.Providers
+@* Shared fields across all providers *@
+<fieldset disabled="@IsDisabled" class="d-flex flex-column gap-3">
+    <div>
+        <div class="input-group">
+            <div class="form-floating">
+                <InputText id="domain-name" class="form-control" @bind-Value="Model!.Name"/>
+                <label for="domain-name">Domain Name</label>
+            </div>
+        </div>
+        <ValidationMessage For="() => Model.Name" class="text-danger small"/>
+    </div>
+
+    <div>
+        <div class="input-group">
+            <div class="form-floating">
+                <InputSelect id="domain-account" class="form-select" @bind-Value="Model!.AccountId">
+                    <option value="">Select an account...</option>
+                    @foreach (ProviderAccountSummary account in Accounts)
+                    {
+                        <option value="@account.Id">@account.Name (@account.ProviderType)</option>
+                    }
+                </InputSelect>
+                <label for="domain-account">Provider Account</label>
+            </div>
+            @if (!IsDisabled)
+            {
+                <a class="btn btn-outline-primary d-flex align-items-center" href="@Routes.Providers.Root"
+                   role="button">Manage Accounts</a>
+            }
+        </div>
+        <ValidationMessage For="() => Model.AccountId" class="text-danger small"/>
+    </div>
+
+    <div>
+        <div class="input-group">
+            <div class="form-floating">
+                <InputText id="domain-zone-id" class="form-control" @bind-Value="Model!.ZoneId"/>
+                <label for="domain-zone-id">Zone ID</label>
+            </div>
+        </div>
+        <ValidationMessage For="() => Model.ZoneId" class="text-danger small"/>
+    </div>
+</fieldset>
+
+@code {
+
+    /// <summary>
+    ///     The <see cref="DomainFormModel" /> bound to this fieldset's inputs.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public DomainFormModel Model { get; set; }
+
+    /// <summary>
+    ///     The available provider account summaries rendered in the account selector.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<ProviderAccountSummary> Accounts { get; set; }
+
+    /// <summary>
+    ///     When <see langword="true" />, disables all form controls and hides the account management link.
+    /// </summary>
+    [Parameter]
+    public Boolean IsDisabled { get; set; } = false;
+
+}

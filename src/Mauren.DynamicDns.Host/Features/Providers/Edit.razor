@@ -1,0 +1,52 @@
+﻿@using Mauren.DynamicDns.Application.Abstractions.Messaging
+@using Mauren.DynamicDns.Application.Features.Providers
+@using Mauren.DynamicDns.Core.Entities
+@using Mauren.DynamicDns.Host.Features.Shared
+@attribute [Route(Routes.Providers.EditTemplate)]
+@inject NavigationManager Navigation
+@inject IDispatcher Dispatcher
+
+<PageTitle>Edit @_providerType Account</PageTitle>
+
+<Alert Variant="info" IsDismissible="false">
+    Page is still under construction
+</Alert>
+
+@code {
+
+    /// <summary>
+    ///     The unique identifier of the provider account captured from the route template.
+    /// </summary>
+    [Parameter]
+    public Guid Id { get; set; }
+
+    /// <summary>
+    ///     The DNS provider type of the loaded provider account.
+    /// </summary>
+    private ProviderType _providerType;
+
+    /// <summary>
+    ///     Optional error message displayed when loading the provider account fails.
+    /// </summary>
+    private String? _errorMessage;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Result<ProviderAccountSummary> result = await Dispatcher
+                .DispatchAsync<GetProviderAccountSummaryQuery, ProviderAccountSummary>(new GetProviderAccountSummaryQuery(Id));
+
+        if (result.Error is { } error)
+        {
+            _errorMessage = error;
+            return;
+        }
+
+        result.TryGetValue(out ProviderAccountSummary? providerAccount);
+        if (providerAccount is null)
+            throw new ArgumentNullException(nameof(providerAccount));
+
+        _providerType = providerAccount.ProviderType;
+    }
+
+}

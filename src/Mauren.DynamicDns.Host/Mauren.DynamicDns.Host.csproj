@@ -10,13 +10,28 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Abstractions" Version="11.0.0"/>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
         <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.24.2-preview.1"/>
         <PackageReference Include="Quartz" Version="4.9.2"/>
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Mauren.DynamicDns.Application\Mauren.DynamicDns.Application.csproj"/>
         <ProjectReference Include="..\Mauren.DynamicDns.Core\Mauren.DynamicDns.Core.csproj"/>
         <ProjectReference Include="..\Mauren.DynamicDns.Infrastructure\Mauren.DynamicDns.Infrastructure.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Folder Include="Features\Settings\"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <_ContentIncludedByDefault Remove="Features\Providers\Dns\Cloudflare\CloudflareCredentialFields.razor"/>
+        <_ContentIncludedByDefault Remove="Features\Providers\Dns\Route53\Route53CredentialFields.razor"/>
     </ItemGroup>
 
 </Project>

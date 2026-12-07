@@ -11,9 +11,24 @@ namespace Mauren.DynamicDns.Host.Jobs;
 /// </summary>
 public class UpdateDnsRecordJob : IJob
 {
+    /// <summary>
+    ///     The provider used to read and update the DNS record.
+    /// </summary>
     private readonly IDnsProvider _dnsProvider;
+
+    /// <summary>
+    ///     The logger used for job execution diagnostics.
+    /// </summary>
     private readonly ILogger<UpdateDnsRecordJob> _logger;
+
+    /// <summary>
+    ///     The configured domain name and schedule options.
+    /// </summary>
     private readonly IOptions<DynamicDnsOptions> _options;
+
+    /// <summary>
+    ///     The provider used to discover the host's current public IP address.
+    /// </summary>
     private readonly IPublicIpProvider _publicIpProvider;
 
     /// <summary>
@@ -38,6 +53,7 @@ public class UpdateDnsRecordJob : IJob
     /// </summary>
     /// <param name="context">The Quartz execution context for this run.</param>
     /// <param name="cancellationToken">A token used to cancel the run, for example on application shutdown.</param>
+    /// <returns>A <see cref="ValueTask" /> representing the asynchronous job execution.</returns>
     public async ValueTask Execute(IJobExecutionContext context,
         CancellationToken cancellationToken = new())
     {

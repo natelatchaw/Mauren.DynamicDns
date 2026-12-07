@@ -1,0 +1,127 @@
+﻿@using Mauren.DynamicDns.Application.Abstractions.Messaging
+@using Mauren.DynamicDns.Application.Features.Domains
+@using Mauren.DynamicDns.Application.Features.Providers
+@using Mauren.DynamicDns.Host.Features.Domains.Components
+@using Mauren.DynamicDns.Host.Features.Shared
+@attribute [Route(Routes.Domains.DeleteTemplate)]
+@inject NavigationManager Navigation
+@inject IDispatcher Dispatcher
+
+<PageTitle>Delete Domain</PageTitle>
+
+<div class="d-flex flex-column gap-3">
+
+    <h1 class="h3 mb-0">Delete Domain</h1>
+
+    @if (!String.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <Alert Variant="danger" IsDismissible="true">@_errorMessage</Alert>
+    }
+
+    @if (true)
+    {
+        <EditForm FormName="@FormName" Model="Model" OnSubmit="HandleValidSubmitAsync" class="d-flex flex-column gap-3">
+
+            <DomainFormFields Model="Model" Accounts="_accounts" IsDisabled="true"></DomainFormFields>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger">Delete</button>
+                <a class="btn btn-outline-secondary" href="@Routes.Domains.Root">Cancel</a>
+            </div>
+
+        </EditForm>
+    }
+
+</div>
+
+@code {
+
+    /// <summary>
+    ///     The unique identifier of the domain captured from the route template.
+    /// </summary>
+    [Parameter]
+    public Guid Id { get; set; }
+
+    /// <summary>
+    ///     The loaded provider account summaries used to display the domain's associated account.
+    /// </summary>
+    private readonly List<ProviderAccountSummary> _accounts = [];
+
+    /// <summary>
+    ///     Optional confirmation or error message displayed in the alert banner.
+    /// </summary>
+    private String? _errorMessage;
+
+    /// <summary>
+    ///     Gets the static SSR form handler name for deleting a domain.
+    /// </summary>
+    private String FormName => "delete-domain";
+
+    /// <summary>
+    ///     The read-only <see cref="DomainFormModel" /> populated with the domain details to confirm deletion.
+    /// </summary>
+    //[SupplyParameterFromForm(FormName = "delete-domain")]
+    private DomainFormModel? Model { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Result<IReadOnlyCollection<ProviderAccountSummary>> accountsResult = await Dispatcher
+            .DispatchAsync<GetProviderAccountSummariesQuery, IReadOnlyCollection<ProviderAccountSummary>>(new GetProviderAccountSummariesQuery());
+
+        if (accountsResult.Error is { } accountsError)
+        {
+            _errorMessage = accountsError;
+            return;
+        }
+
+        accountsResult.TryGetValue(out IReadOnlyCollection<ProviderAccountSummary>? accounts);
+        _accounts.AddRange(accounts ?? []);
+
+        Result<DomainSummary> domainResult = await Dispatcher
+            .DispatchAsync<GetDomainSummaryQuery, DomainSummary>(new GetDomainSummaryQuery(Id));
+
+        if (domainResult.Error is { } domainError)
+        {
+            _errorMessage = domainError;
+            return;
+        }
+
+        domainResult.TryGetValue(out DomainSummary? domain);
+        if (domain is null)
+        {
+            _errorMessage = "Domain not found";
+            return;
+        }
+
+        Model = new DomainFormModel()
+        {
+            Name = domain.Name,
+            ZoneId = domain.ZoneId,
+            AccountId = domain.Account.Id,
+        };
+
+        _errorMessage = $"Are you sure you want to delete {domain.Name}? This action cannot be undone.";
+    }
+
+    /// <summary>
+    ///     Dispatches <see cref="DeleteDomainCommand" /> for <see cref="Id" /> and navigates back on success.
+    /// </summary>
+    /// <param name="_">The edit context for the submitted confirmation form.</param>
+    private async Task HandleValidSubmitAsync(EditContext _)
+    {
+        _errorMessage = null;
+        DeleteDomainCommand command = new(Id);
+        return;
+        Result result = await Dispatcher.DispatchAsync(command);
+
+        if (result.Error is { } error)
+        {
+            _errorMessage = error;
+            return;
+        }
+
+        Navigation.NavigateTo(Routes.Domains.Root);
+    }
+
+}

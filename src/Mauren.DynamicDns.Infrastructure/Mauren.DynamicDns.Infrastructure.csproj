@@ -7,11 +7,14 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Mauren.DynamicDns.Application\Mauren.DynamicDns.Application.csproj"/>
         <ProjectReference Include="..\Mauren.DynamicDns.Core\Mauren.DynamicDns.Core.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Mauren.Api.Client" Version="2.0.0-ci.19"/>
+        <PackageReference Include="Mauren.Api.Client" Version="2.0.0"/>
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.Abstractions" Version="11.0.0"/>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0"/>
     </ItemGroup>
 
 </Project>

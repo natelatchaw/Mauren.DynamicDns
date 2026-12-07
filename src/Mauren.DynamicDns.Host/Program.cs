@@ -1,6 +1,9 @@
+using Mauren.DynamicDns.Host.Components;
 using Mauren.DynamicDns.Host.Jobs;
 using Mauren.DynamicDns.Host.Shims;
 using Mauren.DynamicDns.Infrastructure;
+using Mauren.DynamicDns.Infrastructure.Persistence;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using Quartz;
 
@@ -15,7 +18,7 @@ public static class Program
     ///     Builds and runs the web application.
     /// </summary>
     /// <param name="args">The command-line arguments.</param>
-    public static Task Main(String[] args)
+    public static async Task Main(String[] args)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -25,7 +28,9 @@ public static class Program
 
         application.Configure(application.Environment);
 
-        return application.RunAsync();
+        await application.Services.InitializePersistenceAsync();
+
+        await application.RunAsync();
     }
 }
 
@@ -45,11 +50,28 @@ public static class ProgramExtensions
     /// </param>
     public static void ConfigureServices(this IServiceCollection services, IConfigurationManager configuration)
     {
+        // Add Razor Components services
+        services.AddRazorComponents();
+
         // Allow short environment variable names such as ROUTE53__ZONE_ID
         configuration.AddShortEnvironmentVariables();
 
-        // Add Dynamic DNS infrastructure
-        services.AddDynamicDnsInfrastructure(configuration, options =>
+        // Configure Data Protection, persisting keys to a configured directory when provided (e.g. in containers)
+        IDataProtectionBuilder dataProtection = services.AddDataProtection()
+            .SetApplicationName("Mauren.DynamicDns");
+
+        String? keyRingPath = configuration["DataProtection:KeyRingPath"];
+        if (!String.IsNullOrWhiteSpace(keyRingPath))
+        {
+            DirectoryInfo keyRingDirectory = Directory.CreateDirectory(keyRingPath);
+            dataProtection.PersistKeysToFileSystem(keyRingDirectory);
+        }
+
+        // Add application services
+        services.AddApplicationServices();
+
+        // Add infrastructure services
+        services.AddInfrastructureServices(configuration, options =>
         {
             options.DnsProvider = DnsProvider.Route53;
             options.PublicIpProvider = PublicIpProvider.Ipify;
@@ -64,6 +86,7 @@ public static class ProgramExtensions
         // Add Quartz
         services.AddQuartz(configuration, builder =>
         {
+            return;
             builder.ScheduleJob(
                 (provider, trigger) =>
                 {
@@ -94,5 +117,27 @@ public static class ProgramExtensions
     /// </param>
     public static void Configure(this IApplicationBuilder application, IWebHostEnvironment environment)
     {
+        // Use HTTPS Redirection
+        application.UseHttpsRedirection();
+
+        // Use Routing
+        application.UseRouting();
+
+        // Use Antiforgery
+        application.UseAntiforgery();
+
+        // Map Razor Pages
+        application.UseEndpoints((IEndpointRouteBuilder builder) =>
+        {
+            // Map static assets
+            builder.MapStaticAssets();
+
+            // Redirect root to configured default path
+            builder.MapGet("/", () =>
+                Results.Redirect(Routes.Providers.Root));
+
+            // Map Razor Components
+            builder.MapRazorComponents<App>();
+        });
     }
 }

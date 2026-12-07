@@ -13,14 +13,25 @@ namespace Mauren.DynamicDns.Infrastructure.PublicIpProviders.Ipify;
 /// </summary>
 public class IpifyPublicIpProvider : IPublicIpProvider
 {
+    /// <summary>
+    ///     The ipify REST API client used to query the current public IP address.
+    /// </summary>
     private readonly IpifyClient _client;
+
+    /// <summary>
+    ///     The logger injected for provider diagnostics.
+    /// </summary>
     private readonly ILogger<IpifyPublicIpProvider> _logger;
+
+    /// <summary>
+    ///     The ipify options specifying the response format.
+    /// </summary>
     private readonly IOptions<IpifyOptions> _options;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="IpifyPublicIpProvider" /> class.
     /// </summary>
-    /// <param name="logger">The logger used for diagnostics.</param>
+    /// <param name="logger">The logger injected for diagnostics.</param>
     /// <param name="client">The ipify API client.</param>
     /// <param name="options">The ipify settings.</param>
     public IpifyPublicIpProvider(ILogger<IpifyPublicIpProvider> logger, IpifyClient client,

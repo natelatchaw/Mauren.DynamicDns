@@ -1,0 +1,38 @@
+﻿<div class="d-flex flex-column flex-lg-row flex-fill bg-body-tertiary">
+
+    <aside class="d-flex flex-column bg-body p-2 p-lg-3" style="min-width: 15rem">
+
+        @Aside
+
+    </aside>
+
+    <div class="border-end d-none d-lg-block"></div>
+
+    <main class="flex-grow-1 p-3 overflow-auto">
+
+        <div class="container-lg px-0">
+
+            @Main
+
+        </div>
+
+    </main>
+
+</div>
+
+@code {
+
+    /// <summary>
+    ///     The navigation or supplementary content rendered inside the sidebar pane.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public required RenderFragment Aside { get; set; }
+
+    /// <summary>
+    ///     The primary page content rendered inside the main content pane.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Main { get; set; }
+
+}

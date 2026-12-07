@@ -29,7 +29,7 @@ public sealed class ChangeBatch
     public List<Change> Changes { get; set; } = [];
 }
 
-/// <summary>A single action applied to one <see cref="Models.ResourceRecordSet" />.</summary>
+/// <summary>A single action applied to one <see cref="ResourceRecordSet" />.</summary>
 /// <remarks>
 ///     See <see href="https://docs.aws.amazon.com/Route53/latest/APIReference/API_Change.html" />.
 /// </remarks>

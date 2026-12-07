@@ -11,7 +11,8 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class IpifyInfrastructureExtensions
 {
     /// <summary>
-    ///     Registers the ipify options and API client.
+    ///     Registers the ipify options, API client, and the <see cref="IpifyPublicIpProvider" />
+    ///     implementation of <see cref="IPublicIpProvider" />.
     /// </summary>
     /// <param name="services">The service collection to add registrations to.</param>
     /// <param name="configuration">

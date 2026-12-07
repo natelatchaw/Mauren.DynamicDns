@@ -1,0 +1,34 @@
+﻿@inherits LayoutComponentBase
+
+<SidebarPane>
+
+    <Aside>
+
+        <Sidebar Title="DynamicDNS" Icon="diagram-3">
+
+            <ChildContent>
+
+                <SidebarLink Href="@Routes.Providers.Root" Icon="cloud" Title="DNS Providers">DNS Providers
+                </SidebarLink>
+
+                <SidebarLink Href="@Routes.Domains.Root" Icon="globe" Title="Domains">Domains</SidebarLink>
+
+            </ChildContent>
+
+            <Footer>
+
+                <SidebarLink Href="@Routes.Settings.Root" Icon="gear" Title="Settings">Settings</SidebarLink>
+
+            </Footer>
+
+        </Sidebar>
+
+    </Aside>
+
+    <Main>
+
+        @Body
+
+    </Main>
+
+</SidebarPane>

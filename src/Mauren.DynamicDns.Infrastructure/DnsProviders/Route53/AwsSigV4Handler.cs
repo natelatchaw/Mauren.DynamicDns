@@ -13,7 +13,14 @@ namespace Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 /// <seealso href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html" />
 public sealed class AwsSigV4Handler : DelegatingHandler
 {
+    /// <summary>
+    ///     The logger used to record signing and non-success response diagnostics.
+    /// </summary>
     private readonly ILogger<AwsSigV4Handler> _logger;
+
+    /// <summary>
+    ///     The AWS credentials, region, and service settings used to sign requests.
+    /// </summary>
     private readonly AwsSigV4Options _options;
 
     /// <summary>
@@ -31,9 +38,10 @@ public sealed class AwsSigV4Handler : DelegatingHandler
     ///     Adds the <c>x-amz-date</c>, <c>x-amz-content-sha256</c>, optional <c>x-amz-security-token</c> and
     ///     <c>Authorization</c> headers to <paramref name="request" />, then forwards it to the inner handler.
     /// </summary>
-    /// <param name="request">The request to sign. Its <see cref="HttpRequestMessage.RequestUri" /> must be set.</param>
+    /// <param name="request">The request to sign. Its <see cref="HttpRequestMessage.RequestUri" /> must be an absolute URI.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The response from the inner handler.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="request" /> does not have a <see cref="HttpRequestMessage.RequestUri" />.</exception>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
         CancellationToken cancellationToken)
     {

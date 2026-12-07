@@ -1,0 +1,14 @@
+﻿<tr class="align-middle">
+    @ChildContent
+</tr>
+
+@code {
+
+    /// <summary>
+    ///     The <see cref="TableColumn" /> cells rendered inside this table row.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public required RenderFragment ChildContent { get; set; }
+
+}

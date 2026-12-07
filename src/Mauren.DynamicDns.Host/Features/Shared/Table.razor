@@ -1,0 +1,30 @@
+﻿<table class="table m-0">
+
+    <thead>
+    <tr>
+        @TableHeader
+    </tr>
+    </thead>
+
+    <tbody>
+    @TableBody
+    </tbody>
+
+</table>
+
+@code {
+
+    /// <summary>
+    ///     The header cells rendered inside the table's <c>&lt;thead&gt;</c> row.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public required RenderFragment TableHeader { get; set; }
+
+    /// <summary>
+    ///     The data rows rendered inside the table's <c>&lt;tbody&gt;</c> section.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? TableBody { get; set; }
+
+}

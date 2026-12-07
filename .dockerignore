@@ -23,6 +23,7 @@
 **/values.dev.yaml
 LICENSE
 README.md
+TODO.md
 !**/.gitignore
 !.git/HEAD
 !.git/config
@@ -52,6 +53,15 @@ TestResults
 **/*.key
 **/*.p12
 **/*.pfx
+
+# Local SQLite database files
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite-shm
+**/*.sqlite-wal
 
 # OS files
 **/.DS_Store

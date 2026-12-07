@@ -1,0 +1,112 @@
+﻿@using Mauren.DynamicDns.Application.Abstractions.Messaging
+@using Mauren.DynamicDns.Application.Features.Domains
+@using Mauren.DynamicDns.Host.Features.Shared
+@attribute [Route(Routes.Domains.Root)]
+@inject IDispatcher Dispatcher
+
+<PageTitle>Domains</PageTitle>
+
+<div class="d-flex flex-column gap-3">
+
+    <div class="d-flex flex-row gap-3 justify-content-between align-items-end">
+
+        <div class="d-flex flex-column gap-1">
+            <h1 class="h3 mb-0">Domains</h1>
+            <p class="text-body-secondary mb-0">
+                Select a domain to configure.
+            </p>
+        </div>
+
+        <div class="d-flex flex-column gap-1 align-items-end">
+            <a class="btn btn-primary" href="@Routes.Domains.Create()">
+                <i class="bi bi-plus"></i>
+                Add Domain
+            </a>
+        </div>
+
+    </div>
+
+    @if (String.IsNullOrWhiteSpace(_successMessage) is false)
+    {
+        <Alert Variant="success" IsDismissible="true">@_successMessage</Alert>
+    }
+
+    @if (String.IsNullOrWhiteSpace(_errorMessage) is false)
+    {
+        <Alert Variant="danger" IsDismissible="true">@_errorMessage</Alert>
+    }
+
+    <div class="border rounded-3 overflow-auto">
+        <Table>
+            <TableHeader>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Name</TableColumn>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Zone ID</TableColumn>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Actions</TableColumn>
+            </TableHeader>
+            <TableBody>
+                @foreach (DomainSummary entry in _entries)
+                {
+                    <TableRow>
+                        <TableColumn Scope="TableColumn.ColumnScope.Row">@entry.Name</TableColumn>
+                        <TableColumn>@entry.ZoneId</TableColumn>
+                        <TableColumn>
+                            <a class="btn btn-sm btn-primary" href="@Routes.Domains.Edit(entry.Id)"
+                               role="button">Edit</a>
+                            <a class="btn btn-sm btn-danger" href="@Routes.Domains.Delete(entry.Id)" role="button">Delete</a>
+                        </TableColumn>
+                    </TableRow>
+                }
+            </TableBody>
+        </Table>
+    </div>
+
+</div>
+
+@code {
+
+    /// <summary>
+    ///     The loaded list of configured domain summaries displayed in the table.
+    /// </summary>
+    private readonly List<DomainSummary> _entries = [];
+
+    /// <summary>
+    ///     Optional feedback message shown in a success alert banner.
+    /// </summary>
+    private String? _successMessage;
+
+    /// <summary>
+    ///     Optional error message shown in a danger alert banner when loading fails.
+    /// </summary>
+    private String? _errorMessage;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEntriesAsync();
+    }
+
+    /// <summary>
+    ///     Dispatches <see cref="GetDomainSummariesQuery" /> to populate <see cref="_entries" />.
+    /// </summary>
+    private async Task LoadEntriesAsync()
+    {
+        _errorMessage = null;
+        _entries.Clear();
+
+        Result<IReadOnlyCollection<DomainSummary>> result = await Dispatcher
+                .DispatchAsync<GetDomainSummariesQuery, IReadOnlyCollection<DomainSummary>>(new GetDomainSummariesQuery());
+
+        if (result.Error is { } error)
+        {
+            _errorMessage = error;
+            return;
+        }
+
+        result.TryGetValue(out IReadOnlyCollection<DomainSummary>? entries);
+        foreach (DomainSummary entry in entries ?? [])
+        {
+            _entries.Add(entry);
+        }
+    }
+
+}

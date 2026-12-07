@@ -1,0 +1,127 @@
+﻿@using Mauren.DynamicDns.Application.Abstractions.Messaging
+@using Mauren.DynamicDns.Application.Features.Providers
+@using Mauren.DynamicDns.Core.Entities
+@using Mauren.DynamicDns.Host.Features.Shared
+@attribute [Route(Routes.Providers.Root)]
+@inject IDispatcher Dispatcher
+
+<PageTitle>Provider Accounts</PageTitle>
+
+<div class="d-flex flex-column gap-3">
+
+    <div class="d-flex flex-row gap-3 justify-content-between align-items-end">
+
+        <div class="d-flex flex-column gap-1">
+            <h1 class="h3 mb-0">Provider Accounts</h1>
+            <p class="text-body-secondary mb-0">
+                Select an account to configure.
+            </p>
+        </div>
+
+        <div class="d-flex flex-column gap-1 align-items-end">
+            <div class="dropdown">
+                <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                        aria-expanded="false">
+                    <i class="bi bi-plus"></i>
+                    Add Account
+                </button>
+
+                <ul class="dropdown-menu">
+                    <li>
+                        <a class="dropdown-item" href="@Routes.Providers.Create(ProviderType.Route53)">Route 53</a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="@Routes.Providers.Create(ProviderType.Cloudflare)">Cloudflare</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+    </div>
+
+    @if (String.IsNullOrWhiteSpace(_successMessage) is false)
+    {
+        <Alert Variant="success" IsDismissible="true">@_successMessage</Alert>
+    }
+
+    @if (String.IsNullOrWhiteSpace(_errorMessage) is false)
+    {
+        <Alert Variant="danger" IsDismissible="true">@_errorMessage</Alert>
+    }
+
+    <div class="border rounded-3 overflow-auto">
+        <Table>
+            <TableHeader>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Name</TableColumn>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Provider</TableColumn>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Actions</TableColumn>
+            </TableHeader>
+            <TableBody>
+                @foreach (ProviderAccountSummary entry in _entries)
+                {
+                    <TableRow>
+                        <TableColumn Scope="TableColumn.ColumnScope.Row">@entry.Name</TableColumn>
+                        <TableColumn>@entry.ProviderType</TableColumn>
+                        <TableColumn>
+                            <div class="d-flex flex-row gap-2">
+                                <a class="btn btn-sm btn-primary" href="@Routes.Providers.Edit(entry.Id)" role="button">Edit</a>
+                                <a class="btn btn-sm btn-danger" href="@Routes.Providers.Delete(entry.Id)"
+                                   role="button">Delete</a>
+                            </div>
+                        </TableColumn>
+                    </TableRow>
+                }
+            </TableBody>
+        </Table>
+    </div>
+
+</div>
+
+@code {
+
+    /// <summary>
+    ///     The loaded list of configured provider account summaries displayed in the table.
+    /// </summary>
+    private readonly List<ProviderAccountSummary> _entries = [];
+
+    /// <summary>
+    ///     Optional feedback message shown in a success alert banner.
+    /// </summary>
+    private String? _successMessage;
+
+    /// <summary>
+    ///     Optional error message shown in a danger alert banner when loading fails.
+    /// </summary>
+    private String? _errorMessage;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEntriesAsync();
+    }
+
+    /// <summary>
+    ///     Dispatches <see cref="GetProviderAccountSummariesQuery" /> to populate <see cref="_entries" />.
+    /// </summary>
+    private async Task LoadEntriesAsync()
+    {
+        _errorMessage = null;
+        _entries.Clear();
+
+        Result<IReadOnlyCollection<ProviderAccountSummary>> result = await Dispatcher
+                .DispatchAsync<GetProviderAccountSummariesQuery, IReadOnlyCollection<ProviderAccountSummary>>(new GetProviderAccountSummariesQuery());
+
+        if (result.Error is { } error)
+        {
+            _errorMessage = error;
+            return;
+        }
+
+        result.TryGetValue(out IReadOnlyCollection<ProviderAccountSummary>? entries);
+        foreach (ProviderAccountSummary entry in entries ?? [])
+        {
+            _entries.Add(entry);
+        }
+    }
+
+}

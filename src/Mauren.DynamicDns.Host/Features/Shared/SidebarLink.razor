@@ -1,0 +1,53 @@
+﻿<li class="nav-item">
+
+    <NavLink class="nav-link d-flex align-items-center gap-2" href="@Href" title="@Title" Match="Match">
+
+        @if (String.IsNullOrWhiteSpace(Icon) is false)
+        {
+            <i class="bi bi-@Icon" aria-hidden="true"></i>
+        }
+
+        <span>
+            
+            @ChildContent
+            
+        </span>
+
+    </NavLink>
+
+</li>
+
+@code {
+
+    /// <summary>
+    ///     The target URL navigated to when this sidebar link is clicked.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public required String Href { get; set; }
+
+    /// <summary>
+    ///     The optional Bootstrap Icons name (without the <c>bi-</c> prefix) displayed beside the link label.
+    /// </summary>
+    [Parameter]
+    public String? Icon { get; set; }
+
+    /// <summary>
+    ///     The optional tooltip text assigned to the link's HTML <c>title</c> attribute.
+    /// </summary>
+    [Parameter]
+    public String? Title { get; set; }
+
+    /// <summary>
+    ///     Controls how the current URL is matched against <see cref="Href" /> to apply the active CSS class.
+    /// </summary>
+    [Parameter]
+    public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
+
+    /// <summary>
+    ///     The visible label content rendered inside the link.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+}

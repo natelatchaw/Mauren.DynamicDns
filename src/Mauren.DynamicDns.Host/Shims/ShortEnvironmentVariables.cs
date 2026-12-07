@@ -12,6 +12,9 @@ namespace Mauren.DynamicDns.Host.Shims;
 /// </remarks>
 public static class ShortEnvironmentVariablesExtensions
 {
+    /// <summary>
+    ///     The map from short environment variable names to their target hierarchical configuration keys.
+    /// </summary>
     private static readonly IReadOnlyDictionary<String, String> Mappings = new Dictionary<String, String>
     {
         ["DOMAIN_NAME"] = "DynamicDns:DomainName",
@@ -40,16 +43,24 @@ public static class ShortEnvironmentVariablesExtensions
         return configuration.Add(new ShortEnvironmentVariablesSource());
     }
 
+    /// <summary>
+    ///     An <see cref="IConfigurationSource" /> that creates a <see cref="ShortEnvironmentVariablesProvider" />.
+    /// </summary>
     private sealed class ShortEnvironmentVariablesSource : IConfigurationSource
     {
+        /// <inheritdoc />
         public IConfigurationProvider Build(IConfigurationBuilder builder)
         {
             return new ShortEnvironmentVariablesProvider();
         }
     }
 
+    /// <summary>
+    ///     A <see cref="ConfigurationProvider" /> that populates configuration keys from short environment variables.
+    /// </summary>
     private sealed class ShortEnvironmentVariablesProvider : ConfigurationProvider
     {
+        /// <inheritdoc />
         public override void Load()
         {
             Dictionary<String, String?> data = new(StringComparer.OrdinalIgnoreCase);
