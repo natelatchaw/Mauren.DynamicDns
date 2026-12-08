@@ -32,7 +32,7 @@ public interface IDomainRepository
     Task CreateAsync(Domain domain, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Retrieves a tracked <see cref="Domain" /> entity by its unique identifier.
+    ///     Retrieves a <see cref="Domain" /> entity, including its associated <see cref="ProviderAccount" />, by its unique identifier.
     /// </summary>
     /// <param name="id">The unique identifier of the domain.</param>
     /// <param name="cancellationToken">A token used to cancel the query.</param>
@@ -40,11 +40,12 @@ public interface IDomainRepository
     Task<Domain?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Persists updates to an existing <see cref="Domain" /> entity.
+    ///     Stages updates to an existing <see cref="Domain" /> entity to be persisted when <see cref="SaveChangesAsync" /> is called.
     /// </summary>
     /// <param name="domain">The modified domain entity to update.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <returns>A task that completes when the update has been persisted.</returns>
+    /// <returns>A task that completes when the update has been staged.</returns>
+    /// <exception cref="KeyNotFoundException">No domain exists with <see cref="Domain.Id" />.</exception>
     Task UpdateAsync(Domain domain, CancellationToken cancellationToken = default);
 
     /// <summary>

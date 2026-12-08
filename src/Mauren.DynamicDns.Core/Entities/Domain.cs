@@ -7,19 +7,12 @@
 public class Domain
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="Domain" /> class for Entity Framework Core materialization.
-    /// </summary>
-    private Domain()
-    {
-    }
-
-    /// <summary>
     ///     Initializes a new instance of the <see cref="Domain" /> class.
     /// </summary>
     /// <param name="name">The fully qualified domain name to synchronize.</param>
     /// <param name="accountId">The identifier of the <see cref="ProviderAccount" /> that manages the domain.</param>
     /// <param name="zoneId">The optional provider-specific hosted zone identifier.</param>
-    /// <exception cref="ArgumentException"><paramref name="name" /> is <see langword="null" /> or empty.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name" /> is <see langword="null" />, empty, or whitespace.</exception>
     public Domain(String name, Guid accountId, String? zoneId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -27,6 +20,20 @@ public class Domain
         Name = name;
         AccountId = accountId;
         ZoneId = zoneId;
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="Domain" /> class with its associated <see cref="ProviderAccount" />.
+    /// </summary>
+    /// <param name="name">The fully qualified domain name to synchronize.</param>
+    /// <param name="account">The <see cref="ProviderAccount" /> that manages the domain.</param>
+    /// <param name="zoneId">The optional provider-specific hosted zone identifier.</param>
+    /// <exception cref="ArgumentException"><paramref name="name" /> is <see langword="null" />, empty, or whitespace.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="account" /> is <see langword="null" />.</exception>
+    public Domain(String name, ProviderAccount account, String? zoneId = null) : this(name,
+        (account ?? throw new ArgumentNullException(nameof(account))).Id, zoneId)
+    {
+        Account = account;
     }
 
     /// <summary>
@@ -50,9 +57,10 @@ public class Domain
     public Guid AccountId { get; private set; }
 
     /// <summary>
-    ///     The navigation reference to the <see cref="ProviderAccount" /> used to manage this domain.
+    ///     The optional navigation reference to the <see cref="ProviderAccount" /> used to manage this domain,
+    ///     or <see langword="null" /> when not loaded.
     /// </summary>
-    public ProviderAccount Account { get; private set; } = null!;
+    public ProviderAccount? Account { get; private set; }
 
     /// <summary>
     ///     Updates the domain name for this entry.
@@ -75,11 +83,12 @@ public class Domain
     }
 
     /// <summary>
-    ///     Reassigns this domain to a different <see cref="ProviderAccount" />.
+    ///     Reassigns this domain to a different <see cref="ProviderAccount" /> and clears any loaded <see cref="Account" /> reference.
     /// </summary>
     /// <param name="accountId">The identifier of the new <see cref="ProviderAccount" />.</param>
     public void ChangeAccountId(Guid accountId)
     {
         AccountId = accountId;
+        Account = null;
     }
 }

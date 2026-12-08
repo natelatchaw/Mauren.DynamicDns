@@ -6,13 +6,6 @@
 public class ProviderAccount
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ProviderAccount" /> class for Entity Framework Core materialization.
-    /// </summary>
-    private ProviderAccount()
-    {
-    }
-
-    /// <summary>
     ///     Initializes a new instance of the <see cref="ProviderAccount" /> class with the specified name and credentials.
     /// </summary>
     /// <param name="name">The display name for the provider account.</param>

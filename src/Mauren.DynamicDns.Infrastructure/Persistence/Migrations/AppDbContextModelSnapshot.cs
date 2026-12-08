@@ -15,26 +15,54 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206231306_Initial";
+    public override string LastMigrationId => "20261208040808_Initial";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
 
-        modelBuilder.Entity("Mauren.DynamicDns.Core.Entities.DnsEntry", b =>
+        modelBuilder.Entity("Mauren.DynamicDns.Infrastructure.Persistence.Entities.DomainEntity", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
 
-                b.Property<string>("DomainName")
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(253)
                     .HasColumnType("TEXT");
 
-                b.Property<string>("ProviderCredential")
+                b.Property<string>("ZoneId")
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Domains");
+            });
+
+        modelBuilder.Entity("Mauren.DynamicDns.Infrastructure.Persistence.Entities.ProviderAccountEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EncryptedCredential")
                     .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(253)
                     .HasColumnType("TEXT");
 
                 b.Property<string>("ProviderType")
@@ -44,7 +72,21 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("DnsEntries");
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("ProviderAccounts");
+            });
+
+        modelBuilder.Entity("Mauren.DynamicDns.Infrastructure.Persistence.Entities.DomainEntity", b =>
+            {
+                b.HasOne("Mauren.DynamicDns.Infrastructure.Persistence.Entities.ProviderAccountEntity", "Account")
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Account");
             });
 #pragma warning restore 612, 618
     }

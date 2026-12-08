@@ -1,9 +1,12 @@
+using Mauren.DynamicDns.Core.Compliance;
 using Mauren.DynamicDns.Host.Components;
 using Mauren.DynamicDns.Host.Jobs;
 using Mauren.DynamicDns.Host.Shims;
 using Mauren.DynamicDns.Infrastructure;
 using Mauren.DynamicDns.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Compliance.Classification;
+using Microsoft.Extensions.Compliance.Redaction;
 using Microsoft.Extensions.Options;
 using Quartz;
 
@@ -23,6 +26,12 @@ public static class Program
         WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
         builder.Services.ConfigureServices(builder.Configuration);
+
+        builder.Logging.EnableRedaction();
+        builder.Services.AddRedaction(redaction =>
+        {
+            redaction.SetRedactor<ErasingRedactor>(new DataClassificationSet(DataTaxonomy.Secret));
+        });
 
         WebApplication application = builder.Build();
 

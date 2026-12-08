@@ -2,7 +2,6 @@
 @using Mauren.DynamicDns.Application.Features.Domains
 @using Mauren.DynamicDns.Application.Features.Providers
 @using Mauren.DynamicDns.Host.Features.Domains.Components
-@using Mauren.DynamicDns.Host.Features.Shared
 @attribute [Route(Routes.Domains.DeleteTemplate)]
 @inject NavigationManager Navigation
 @inject IDispatcher Dispatcher
@@ -18,7 +17,7 @@
         <Alert Variant="danger" IsDismissible="true">@_errorMessage</Alert>
     }
 
-    @if (true)
+    @if (Model is not null)
     {
         <EditForm FormName="@FormName" Model="Model" OnSubmit="HandleValidSubmitAsync" class="d-flex flex-column gap-3">
 
@@ -112,7 +111,6 @@
     {
         _errorMessage = null;
         DeleteDomainCommand command = new(Id);
-        return;
         Result result = await Dispatcher.DispatchAsync(command);
 
         if (result.Error is { } error)

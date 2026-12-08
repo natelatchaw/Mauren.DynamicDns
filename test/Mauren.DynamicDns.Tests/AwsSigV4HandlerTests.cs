@@ -4,6 +4,7 @@ using System.Text;
 using Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Mauren.DynamicDns.Tests;
 
@@ -12,6 +13,7 @@ public sealed class AwsSigV4HandlerTests
 {
     private const String AccessKeyId = "AKIDEXAMPLE";
     private const String SecretAccessKey = "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY";
+    private static readonly DateTimeOffset FixedUtcNow = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
 
     private static AwsSigV4Options CreateOptions(String? sessionToken = null)
     {
@@ -25,10 +27,13 @@ public sealed class AwsSigV4HandlerTests
         };
     }
 
-    private static async Task<HttpRequestMessage> SendAsync(HttpRequestMessage request, AwsSigV4Options options)
+    private static async Task<HttpRequestMessage> SendAsync(HttpRequestMessage request, AwsSigV4Options options,
+        TimeProvider? timeProvider = null)
     {
         CapturingHandler inner = new();
-        AwsSigV4Handler handler = new(NullLogger<AwsSigV4Handler>.Instance, Options.Create(options))
+        AwsSigV4Handler handler = new(NullLogger<AwsSigV4Handler>.Instance,
+                new StaticOptionsMonitor<AwsSigV4Options>(options),
+                timeProvider ?? new FakeTimeProvider(FixedUtcNow))
             { InnerHandler = inner };
         using HttpMessageInvoker invoker = new(handler);
 
@@ -46,10 +51,24 @@ public sealed class AwsSigV4HandlerTests
         HttpRequestMessage sent = await SendAsync(request, CreateOptions());
 
         Assert.AreEqual("route53.amazonaws.com", sent.Headers.Host);
-        Assert.IsTrue(sent.Headers.Contains("x-amz-date"));
+        Assert.AreEqual("20260102T030405Z", sent.Headers.GetValues("x-amz-date").Single());
         Assert.IsTrue(sent.Headers.Contains("x-amz-content-sha256"));
         Assert.IsTrue(sent.Headers.Contains("Authorization"));
         Assert.IsFalse(sent.Headers.Contains("x-amz-security-token"));
+    }
+
+    [TestMethod]
+    public async Task SendAsync_NonDefaultPort_IncludesPortInHostHeaderAndSignature()
+    {
+        const String url = "http://localhost:4566/2013-04-01/hostedzone/Z123/rrset";
+        using HttpRequestMessage request = new(HttpMethod.Get, url);
+
+        HttpRequestMessage sent = await SendAsync(request, CreateOptions());
+
+        Assert.AreEqual("localhost:4566", sent.Headers.Host);
+        String amzDate = sent.Headers.GetValues("x-amz-date").Single();
+        String expected = ComputeSignature(new Uri(url), "GET", amzDate, null);
+        StringAssert.Contains(sent.Headers.GetValues("Authorization").Single(), $"Signature={expected}");
     }
 
     [TestMethod]
@@ -90,9 +109,8 @@ public sealed class AwsSigV4HandlerTests
         HttpRequestMessage sent = await SendAsync(request, CreateOptions());
 
         String authorization = sent.Headers.GetValues("Authorization").Single();
-        String date = sent.Headers.GetValues("x-amz-date").Single()[..8];
         StringAssert.StartsWith(authorization, "AWS4-HMAC-SHA256 ");
-        StringAssert.Contains(authorization, $"Credential={AccessKeyId}/{date}/us-east-1/route53/aws4_request");
+        StringAssert.Contains(authorization, $"Credential={AccessKeyId}/20260102/us-east-1/route53/aws4_request");
         StringAssert.Contains(authorization, "SignedHeaders=host;x-amz-content-sha256;x-amz-date,");
     }
 
@@ -129,15 +147,12 @@ public sealed class AwsSigV4HandlerTests
     [TestMethod]
     public async Task SendAsync_QueryParameterOrder_DoesNotChangeSignature()
     {
+        FakeTimeProvider timeProvider = new(FixedUtcNow);
         using HttpRequestMessage first = new(HttpMethod.Get, "https://route53.amazonaws.com/rrset?type=A&name=x");
         using HttpRequestMessage second = new(HttpMethod.Get, "https://route53.amazonaws.com/rrset?name=x&type=A");
 
-        HttpRequestMessage sentFirst = await SendAsync(first, CreateOptions());
-        HttpRequestMessage sentSecond = await SendAsync(second, CreateOptions());
-
-        // The signature only matches if both requests were signed within the same second
-        if (sentFirst.Headers.GetValues("x-amz-date").Single() != sentSecond.Headers.GetValues("x-amz-date").Single())
-            Assert.Inconclusive("The requests were signed in different seconds.");
+        HttpRequestMessage sentFirst = await SendAsync(first, CreateOptions(), timeProvider);
+        HttpRequestMessage sentSecond = await SendAsync(second, CreateOptions(), timeProvider);
 
         Assert.AreEqual(
             sentFirst.Headers.GetValues("Authorization").Single(),
@@ -148,6 +163,15 @@ public sealed class AwsSigV4HandlerTests
     public async Task SendAsync_WithoutRequestUri_Throws()
     {
         using HttpRequestMessage request = new(HttpMethod.Get, (Uri?)null);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => SendAsync(request, CreateOptions()));
+    }
+
+    [TestMethod]
+    public async Task SendAsync_WithRelativeRequestUri_Throws()
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get,
+            new Uri("/2013-04-01/hostedzone/Z123/rrset", UriKind.Relative));
 
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => SendAsync(request, CreateOptions()));
     }
@@ -167,7 +191,7 @@ public sealed class AwsSigV4HandlerTests
             .ThenBy(pair => pair.Value, StringComparer.Ordinal)
             .Select(pair => $"{pair.Key}={pair.Value}"));
 
-        String canonicalHeaders = $"host:{uri.Host}\nx-amz-content-sha256:{payloadHash}\nx-amz-date:{amzDate}\n";
+        String canonicalHeaders = $"host:{uri.Authority}\nx-amz-content-sha256:{payloadHash}\nx-amz-date:{amzDate}\n";
         String signedHeaders = "host;x-amz-content-sha256;x-amz-date";
         if (sessionToken is not null)
         {
@@ -197,6 +221,21 @@ public sealed class AwsSigV4HandlerTests
         {
             Request = request;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
+    }
+
+    private sealed class StaticOptionsMonitor<T>(T currentValue) : IOptionsMonitor<T>
+    {
+        public T CurrentValue => currentValue;
+
+        public T Get(String? name)
+        {
+            return currentValue;
+        }
+
+        public IDisposable? OnChange(Action<T, String?> listener)
+        {
+            return null;
         }
     }
 }

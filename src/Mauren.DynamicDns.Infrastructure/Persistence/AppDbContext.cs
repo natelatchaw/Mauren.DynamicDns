@@ -1,53 +1,36 @@
-﻿using Mauren.DynamicDns.Core.Entities;
-using Mauren.DynamicDns.Infrastructure.Persistence.Configurations;
-using Microsoft.AspNetCore.DataProtection;
+﻿using Mauren.DynamicDns.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mauren.DynamicDns.Infrastructure.Persistence;
 
 /// <summary>
-///     Entity Framework Core database context for persisting <see cref="Domain" /> and <see cref="ProviderAccount" /> entities.
+///     Entity Framework Core database context for persisting <see cref="DomainEntity" /> and
+///     <see cref="ProviderAccountEntity" /> records.
 /// </summary>
-public class AppDbContext : DbContext
+internal class AppDbContext : DbContext
 {
-    /// <summary>
-    ///     The data protection provider used to encrypt and decrypt stored provider credentials.
-    /// </summary>
-    private readonly IDataProtectionProvider _dataProtectionProvider;
-
     /// <summary>
     ///     Initializes a new instance of the <see cref="AppDbContext" /> class.
     /// </summary>
     /// <param name="options">The database context configuration options.</param>
-    /// <param name="dataProtectionProvider">The data protection provider used for credential encryption.</param>
-    public AppDbContext(DbContextOptions<AppDbContext> options, IDataProtectionProvider dataProtectionProvider) :
-        base(options)
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
-        _dataProtectionProvider = dataProtectionProvider;
     }
 
     /// <summary>
-    ///     The set of configured <see cref="Domain" /> entities.
+    ///     The set of persisted <see cref="DomainEntity" /> records.
     /// </summary>
-    public DbSet<Domain> Domains { get; set; }
+    public DbSet<DomainEntity> Domains => Set<DomainEntity>();
 
     /// <summary>
-    ///     The set of configured <see cref="ProviderAccount" /> entities.
+    ///     The set of persisted <see cref="ProviderAccountEntity" /> records.
     /// </summary>
-    public DbSet<ProviderAccount> ProviderAccounts { get; set; }
+    public DbSet<ProviderAccountEntity> ProviderAccounts => Set<ProviderAccountEntity>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly, type =>
-        {
-            // Define types whose configuration will be explicitly applied
-            Type[] ignoredTypes = [typeof(ProviderAccountConfiguration)];
-            return !ignoredTypes.Contains(type);
-        });
-
-        modelBuilder.ApplyConfiguration(new ProviderAccountConfiguration(_dataProtectionProvider));
-
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }
 }

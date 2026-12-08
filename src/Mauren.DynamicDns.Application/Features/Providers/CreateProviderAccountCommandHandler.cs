@@ -31,6 +31,7 @@ public class CreateProviderAccountCommandHandler : ICommandHandler<CreateProvide
         {
             ProviderAccount account = new(command.Name, command.ProviderCredential);
             await _repository.CreateAsync(account, cancellationToken);
+            await _repository.SaveChangesAsync(cancellationToken);
 
             return Result.Success();
         }

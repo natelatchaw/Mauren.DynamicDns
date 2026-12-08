@@ -1,4 +1,6 @@
-﻿namespace Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 
 /// <summary>
 ///     Credentials and scope used by <see cref="AwsSigV4Handler" /> to sign requests.
@@ -13,11 +15,13 @@ public sealed class AwsSigV4Options
     /// <summary>
     ///     The AWS access key ID.
     /// </summary>
+    [Required]
     public String AccessKeyId { get; init; } = String.Empty;
 
     /// <summary>
     ///     The AWS secret access key used to derive the signing key.
     /// </summary>
+    [Required]
     public String SecretAccessKey { get; init; } = String.Empty;
 
     /// <summary>

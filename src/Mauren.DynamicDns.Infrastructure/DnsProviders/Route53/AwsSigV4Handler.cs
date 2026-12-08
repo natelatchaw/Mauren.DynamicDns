@@ -19,19 +19,29 @@ public sealed class AwsSigV4Handler : DelegatingHandler
     private readonly ILogger<AwsSigV4Handler> _logger;
 
     /// <summary>
-    ///     The AWS credentials, region, and service settings used to sign requests.
+    ///     The options monitor providing the current AWS credentials, region, and service settings used to sign requests.
     /// </summary>
-    private readonly AwsSigV4Options _options;
+    private readonly IOptionsMonitor<AwsSigV4Options> _optionsMonitor;
+
+    /// <summary>
+    ///     The time provider used to obtain the UTC timestamp for SigV4 request signing.
+    /// </summary>
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="AwsSigV4Handler" /> class.
     /// </summary>
     /// <param name="logger">The logger used for diagnostics.</param>
-    /// <param name="options">The credentials, region and service name used to sign requests.</param>
-    public AwsSigV4Handler(ILogger<AwsSigV4Handler> logger, IOptions<AwsSigV4Options> options)
+    /// <param name="optionsMonitor">The options monitor providing credentials, region, and service settings used to sign requests.</param>
+    /// <param name="timeProvider">
+    ///     Optional <see cref="TimeProvider" /> used to obtain the signing timestamp; defaults to <see cref="TimeProvider.System" />.
+    /// </param>
+    public AwsSigV4Handler(ILogger<AwsSigV4Handler> logger, IOptionsMonitor<AwsSigV4Options> optionsMonitor,
+        TimeProvider? timeProvider = null)
     {
         _logger = logger;
-        _options = options.Value;
+        _optionsMonitor = optionsMonitor;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -41,11 +51,13 @@ public sealed class AwsSigV4Handler : DelegatingHandler
     /// <param name="request">The request to sign. Its <see cref="HttpRequestMessage.RequestUri" /> must be an absolute URI.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The response from the inner handler.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="request" /> does not have a <see cref="HttpRequestMessage.RequestUri" />.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///     <paramref name="request" /> does not have an absolute <see cref="HttpRequestMessage.RequestUri" />.
+    /// </exception>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        DateTime now = DateTime.UtcNow;
+        DateTimeOffset now = _timeProvider.GetUtcNow();
         String amzDate = now.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         String dateStamp = now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
@@ -55,41 +67,48 @@ public sealed class AwsSigV4Handler : DelegatingHandler
             null => []
         };
         String payloadHash = Hex(SHA256.HashData(body));
-        Uri uri = request.RequestUri ??
-                  throw new InvalidOperationException("The request must have an absolute RequestUri to be signed.");
+        Uri uri = request.RequestUri switch
+        {
+            { IsAbsoluteUri: true } value => value,
+            _ => throw new InvalidOperationException("The request must have an absolute RequestUri to be signed.")
+        };
 
-        request.Headers.Host = uri.Host;
+        AwsSigV4Options options = _optionsMonitor.CurrentValue;
+
+        // Omit default ports, preserve non-default ports, exclude `user:pass@`, keep IPv6 brackets (vs `Uri.Host`)
+        String host = uri.Authority;
+        request.Headers.Host = host;
         request.Headers.TryAddWithoutValidation("x-amz-date", amzDate);
         request.Headers.TryAddWithoutValidation("x-amz-content-sha256", payloadHash);
-        if (!String.IsNullOrEmpty(_options.SessionToken))
-            request.Headers.TryAddWithoutValidation("x-amz-security-token", _options.SessionToken);
+        if (!String.IsNullOrEmpty(options.SessionToken))
+            request.Headers.TryAddWithoutValidation("x-amz-security-token", options.SessionToken);
 
         // Signed headers: host + x-amz-* (lowercase, sorted)
         SortedDictionary<String, String> headers = new(StringComparer.Ordinal)
         {
-            ["host"] = uri.Host,
+            ["host"] = host,
             ["x-amz-content-sha256"] = payloadHash,
             ["x-amz-date"] = amzDate
         };
-        if (!String.IsNullOrEmpty(_options.SessionToken)) headers["x-amz-security-token"] = _options.SessionToken;
+        if (!String.IsNullOrEmpty(options.SessionToken)) headers["x-amz-security-token"] = options.SessionToken;
 
         String canonicalRequest =
             GetCanonicalRequest(request.Method, uri, headers, payloadHash, out String signedHeaders);
 
-        String scope = String.Join('/', dateStamp, _options.Region, _options.Service, "aws4_request");
+        String scope = String.Join('/', dateStamp, options.Region, options.Service, "aws4_request");
         Byte[] requestHash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalRequest));
         String stringToSign = String.Join('\n', "AWS4-HMAC-SHA256", amzDate, scope, Hex(requestHash));
 
-        Byte[] secret = Encoding.UTF8.GetBytes("AWS4" + _options.SecretAccessKey);
+        Byte[] secret = Encoding.UTF8.GetBytes("AWS4" + options.SecretAccessKey);
         Byte[] dateKey = Hmac(secret, dateStamp);
-        Byte[] regionKey = Hmac(dateKey, _options.Region);
-        Byte[] serviceKey = Hmac(regionKey, _options.Service);
+        Byte[] regionKey = Hmac(dateKey, options.Region);
+        Byte[] serviceKey = Hmac(regionKey, options.Service);
         Byte[] signingKey = Hmac(serviceKey, "aws4_request");
         Byte[] signatureBytes = Hmac(signingKey, stringToSign);
         String signature = Hex(signatureBytes);
 
         String authorizationValue =
-            $"AWS4-HMAC-SHA256 Credential={_options.AccessKeyId}/{scope}, SignedHeaders={signedHeaders}, Signature={signature}";
+            $"AWS4-HMAC-SHA256 Credential={options.AccessKeyId}/{scope}, SignedHeaders={signedHeaders}, Signature={signature}";
         request.Headers.TryAddWithoutValidation("Authorization", authorizationValue);
 
         HttpResponseMessage response = await base.SendAsync(request, cancellationToken);

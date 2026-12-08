@@ -12,19 +12,31 @@ namespace Mauren.DynamicDns.Infrastructure.Persistence;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    ///     Registers <see cref="AppDbContext" /> configured for SQLite along with persistence repositories.
+    ///     Registers <see cref="AppDbContext" /> configured for SQLite, Data Protection credential encryption,
+    ///     and persistence repositories.
     /// </summary>
     /// <param name="services">The service collection to add persistence services to.</param>
     /// <param name="configuration">The application configuration providing the <c>DefaultConnection</c> connection string.</param>
     /// <returns>The same <paramref name="services" /> instance, for chaining.</returns>
+    /// <remarks>
+    ///     Resolving <see cref="AppDbContext" /> throws an <see cref="InvalidOperationException" /> if the
+    ///     <c>DefaultConnection</c> connection string is missing or whitespace.
+    /// </remarks>
     public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration)
     {
         // Add DbContext
         services.AddDbContext<AppDbContext>(options =>
         {
-            options.UseSqlite(configuration.GetConnectionString("DefaultConnection"),
+            const String connectionStringKey = "DefaultConnection";
+            String? connectionString = configuration.GetConnectionString(connectionStringKey);
+            if (String.IsNullOrWhiteSpace(connectionString))
+                throw new InvalidOperationException($"Missing '{connectionStringKey}' connection string");
+            options.UseSqlite(connectionString,
                 builder => { builder.MigrationsAssembly(typeof(AppDbContext).Assembly); });
         });
+
+        services.AddDataProtection();
+        services.AddSingleton<ICredentialProtector, CredentialProtector>();
 
         // Add Repositories
         services.AddRepositories();

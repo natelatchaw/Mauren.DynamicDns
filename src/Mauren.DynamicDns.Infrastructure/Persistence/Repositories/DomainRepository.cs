@@ -2,6 +2,7 @@
 using Mauren.DynamicDns.Application.Features.Domains;
 using Mauren.DynamicDns.Application.Features.Providers;
 using Mauren.DynamicDns.Core.Entities;
+using Mauren.DynamicDns.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mauren.DynamicDns.Infrastructure.Persistence.Repositories;
@@ -9,10 +10,15 @@ namespace Mauren.DynamicDns.Infrastructure.Persistence.Repositories;
 /// <summary>
 ///     Entity Framework Core implementation of <see cref="IDomainRepository" /> backed by <see cref="AppDbContext" />.
 /// </summary>
-public class DomainRepository : IDomainRepository
+internal class DomainRepository : IDomainRepository
 {
     /// <summary>
-    ///     The database context used to query and persist <see cref="Domain" /> entities.
+    ///     The credential protector used to decrypt credentials for hydrated <see cref="ProviderAccount" /> references.
+    /// </summary>
+    private readonly ICredentialProtector _credentialProtector;
+
+    /// <summary>
+    ///     The database context used to query and persist <see cref="DomainEntity" /> records.
     /// </summary>
     private readonly AppDbContext _dbContext;
 
@@ -20,9 +26,11 @@ public class DomainRepository : IDomainRepository
     ///     Initializes a new instance of the <see cref="DomainRepository" /> class.
     /// </summary>
     /// <param name="dbContext">The database context used for persistence operations.</param>
-    public DomainRepository(AppDbContext dbContext)
+    /// <param name="credentialProtector">The protector used to decrypt associated provider account credentials.</param>
+    public DomainRepository(AppDbContext dbContext, ICredentialProtector credentialProtector)
     {
         _dbContext = dbContext;
+        _credentialProtector = credentialProtector;
     }
 
     /// <inheritdoc />
@@ -53,37 +61,51 @@ public class DomainRepository : IDomainRepository
     /// <inheritdoc />
     async Task IDomainRepository.CreateAsync(Domain domain, CancellationToken cancellationToken)
     {
-        await _dbContext.Domains.AddAsync(domain, cancellationToken);
+        DomainEntity domainEntity = new(domain.Name, domain.AccountId, domain.ZoneId);
+        await _dbContext.Domains.AddAsync(domainEntity, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     /// <inheritdoc />
     async Task<Domain?> IDomainRepository.GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        Object[] keyValues = [id];
-        Domain? result = await _dbContext.Domains.FindAsync(keyValues, cancellationToken);
-        return result;
+        IQueryable<DomainEntity> query = _dbContext.Domains
+            .AsNoTracking()
+            .Include(domain => domain.Account)
+            .Where(domain => domain.Id == id);
+        DomainEntity? domainEntity = await query.SingleOrDefaultAsync(cancellationToken);
+        if (domainEntity is null) return null;
+
+        ProviderCredential providerCredential =
+            _credentialProtector.Unprotect(domainEntity.Account.EncryptedCredential);
+        ProviderAccount providerAccount = new(domainEntity.Account.Name, providerCredential)
+        {
+            Id = domainEntity.Account.Id
+        };
+        Domain domain = new(domainEntity.Name, providerAccount, domainEntity.ZoneId)
+        {
+            Id = domainEntity.Id
+        };
+        return domain;
     }
 
     /// <inheritdoc />
     async Task IDomainRepository.UpdateAsync(Domain domain, CancellationToken cancellationToken)
     {
-        _dbContext.Update(domain);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        Object[] keyValues = [domain.Id];
+        DomainEntity? domainEntity = await _dbContext.Domains.FindAsync(keyValues, cancellationToken);
+        if (domainEntity is null) throw new KeyNotFoundException();
+        domainEntity.Rename(domain.Name);
+        domainEntity.ChangeZoneId(domain.ZoneId);
+        domainEntity.ChangeAccountId(domain.AccountId);
     }
 
     /// <inheritdoc />
     async Task IDomainRepository.DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        IQueryable<Domain> query = _dbContext.Domains
-            .AsNoTracking()
+        IQueryable<DomainEntity> query = _dbContext.Domains
             .Where(domain => domain.Id == id);
-        Domain? result = await query.SingleOrDefaultAsync(cancellationToken);
-        if (result != null)
-        {
-            _dbContext.Domains.Remove(result);
-            await _dbContext.SaveChangesAsync(cancellationToken);
-        }
+        await query.ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <inheritdoc />

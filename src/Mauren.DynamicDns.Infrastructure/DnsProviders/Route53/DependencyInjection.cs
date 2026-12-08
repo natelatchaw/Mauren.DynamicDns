@@ -3,6 +3,7 @@ using Mauren.DynamicDns.Core;
 using Mauren.DynamicDns.Infrastructure;
 using Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -12,7 +13,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class Route53InfrastructureExtensions
 {
     /// <summary>
-    ///     Registers the Route 53 options, the SigV4 signing handler, the Route 53 API client,
+    ///     Registers the Route 53 options, the SigV4 signing handler, <see cref="TimeProvider.System" />, the Route 53 API client,
     ///     and the <see cref="Route53DnsProvider" /> implementation of <see cref="IDnsProvider" />
     ///     (both unkeyed and keyed under <see cref="DnsProvider.Route53" />).
     /// </summary>
@@ -43,6 +44,9 @@ public static class Route53InfrastructureExtensions
         // Add Route53 client
         services.AddApiClient<Route53Client, EmptyCredential, EmptyAuthenticationState>(configuration)
             .AddHttpMessageHandler<AwsSigV4Handler>();
+
+        // Add Time Provider
+        services.TryAddSingleton(TimeProvider.System);
 
         // Add Route53 DNS provider service
         services.AddTransient<IDnsProvider, Route53DnsProvider>();
