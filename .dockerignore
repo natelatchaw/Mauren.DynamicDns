@@ -24,11 +24,6 @@
 LICENSE
 README.md
 TODO.md
-!**/.gitignore
-!.git/HEAD
-!.git/config
-!.git/packed-refs
-!.git/refs/heads/**
 # JetBrains / editor / VCS metadata
 **/.idea
 **/*.iml
@@ -48,6 +43,10 @@ TestResults
 **/.env.*
 **/*.local.json
 **/appsettings.Local.json
+**/appsettings.Development.json
+**/appsettings.*.Local.json
+**/appsettings.example.json
+**/launchSettings.json
 **/secrets.json
 **/*.pem
 **/*.key

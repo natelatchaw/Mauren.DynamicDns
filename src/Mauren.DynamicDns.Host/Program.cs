@@ -95,7 +95,8 @@ public static class ProgramExtensions
         // Add Quartz
         services.AddQuartz(configuration, builder =>
         {
-            return;
+            if (!configuration.GetValue<Boolean>("DynamicDns:EnableBackgroundSync")) return;
+
             builder.ScheduleJob(
                 (provider, trigger) =>
                 {

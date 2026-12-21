@@ -1,6 +1,5 @@
 ﻿@using Mauren.DynamicDns.Application.Abstractions.Messaging
 @using Mauren.DynamicDns.Application.Features.Domains
-@using Mauren.DynamicDns.Host.Features.Shared
 @attribute [Route(Routes.Domains.Root)]
 @inject IDispatcher Dispatcher
 
@@ -90,6 +89,7 @@
     /// </summary>
     private async Task LoadEntriesAsync()
     {
+        _successMessage = null;
         _errorMessage = null;
         _entries.Clear();
 

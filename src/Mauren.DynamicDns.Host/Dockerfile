@@ -3,9 +3,6 @@
 
 # Runtime image used by the final stage and by Visual Studio fast mode.
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
-RUN mkdir -p /data/keys \
-    && chown -R $APP_UID:$APP_UID /data \
-    && chmod 700 /data/keys
 USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
@@ -31,12 +28,14 @@ RUN case "${TARGETARCH:-amd64}" in amd64) echo x64 > /arch ;; *) echo "${TARGETA
     && dotnet restore "src/Mauren.DynamicDns.Host/Mauren.DynamicDns.Host.csproj" -a "$(cat /arch)"
 
 COPY src/ src/
-RUN dotnet publish "src/Mauren.DynamicDns.Host/Mauren.DynamicDns.Host.csproj" \
+RUN mkdir -p /data/keys \
+    && dotnet publish "src/Mauren.DynamicDns.Host/Mauren.DynamicDns.Host.csproj" \
     -c $BUILD_CONFIGURATION -a "$(cat /arch)" --no-restore -o /app/publish /p:UseAppHost=false
 
 
 FROM base AS final
 WORKDIR /app
+COPY --from=build --chown=$APP_UID:$APP_UID --chmod=700 /data /data
 COPY --from=build /app/publish .
 VOLUME ["/data"]
 ENTRYPOINT ["dotnet", "Mauren.DynamicDns.Host.dll"]

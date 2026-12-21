@@ -25,7 +25,7 @@ public class UpdateDomainCommandHandler : ICommandHandler<UpdateDomainCommand, R
 
     /// <inheritdoc />
     async ValueTask<Result> ICommandHandler<UpdateDomainCommand, Result>.HandleAsync(UpdateDomainCommand command,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         try
         {
