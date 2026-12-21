@@ -48,14 +48,14 @@
 
 ## Current Solution Health Snapshot
 
-| Check                 | Status                                | Details                                                                                                                                                                                           |
-|:----------------------|:--------------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Solution Build**    | ⚠️ Builds with **4 Warnings**         | `CS1066` (`UpdateDomainCommandHandler.cs:28`), `CS0162` (`Program.cs:99`), `CS0649` (`Domains/Index.razor:75`, `Providers/Index.razor:90`)                                                        |
-| **Test Suite**        | ⚠️ **56 / 56 Pass** (narrow coverage) | All tests cover legacy Route 53 / Ipify / single-domain job / env shim; **0 tests** for `Core`, `Application`, `Persistence`, or `Host` UI/startup                                                |
-| **Security Advisory** | 🔴 **1 Vulnerability Error**          | `Microsoft.Bcl.Cryptography 10.0.2` flagged by NuGet security audit (transitive dependency)                                                                                                       |
-| **Core Runtime**      | 🔴 **Broken / Disabled**              | Default startup crashes (`OptionsValidationException` on `DomainName`/`ZoneId`); Quartz scheduling short-circuited by `return;` at `Program.cs:98`; UI & DB completely disconnected from DNS sync |
-| **CI / Docker**       | 🔴 **Broken on `linux/arm64`**        | `.github/workflows/ci.yml` builds `linux/arm64` without `setup-qemu-action` while `Dockerfile` executes `RUN` in target-arch `base` stage                                                         |
-| **Git Index Hygiene** | ⚠️ **Dirty Index (`AD`)**             | 3 staged-then-deleted ghost files (`Features/Shared/ModuleLayout.razor`, `TableBody.razor`, `TableHeader.razor`) + local `src/Mauren.DynamicDns.Host/dynamicdns.db`                               |
+| Check                 | Status                                        | Details                                                                                                                                                                                                  |
+|:----------------------|:----------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Solution Build**    | ⚠️ `src/` builds with **0 Compiler Warnings** | `CS1066`, `CS0162`, `CS0649` cleared; `Directory.Build.props` (`NuGetAuditMode=all`) active; `Tests.csproj` not yet expanded                                                                             |
+| **Test Suite**        | ⚠️ **56 / 56 Pass** (narrow coverage)         | All tests cover legacy Route 53 / Ipify / single-domain job / env shim; **0 tests** for `Core`, `Application`, `Persistence`, or `Host` UI/startup                                                       |
+| **Security Advisory** | 🔴 **1 Vulnerability Error (`P0-1`)**         | `Microsoft.Bcl.Cryptography 10.0.2` flagged by NuGet security audit (transitive via `Mauren.Api.Client 2.0.0` — fixing upstream)                                                                         |
+| **Core Runtime**      | 🔴 **Broken / Disabled**                      | Default startup crashes (`OptionsValidationException` on `DomainName`/`ZoneId`); Quartz scheduling gated behind `DynamicDns:EnableBackgroundSync` at `Program.cs:98`; UI & DB disconnected from DNS sync |
+| **CI / Docker**       | ✅ **`linux/arm64` Fixed (`P0-2`)**           | `Dockerfile` creates `/data/keys` in `$BUILDPLATFORM` `build` stage and copies into `final` with `--chown` / `--chmod=700`                                                                               |
+| **Git Index Hygiene** | ✅ **Clean (`P0-3`)**                         | 3 `AD` ghost files unstaged; local `dynamicdns.db` removed                                                                                                                                               |
 
 ---
 
@@ -93,7 +93,7 @@
 
 ### `P0-2` — Fix Broken Multi-Arch (`linux/arm64`) Docker Build in CI
 
-- [ ] **Severity:** Critical | **Layer:** CI / Docker
+- [x] **Severity:** Critical | **Layer:** CI / Docker
 - **Files & Symbols:** `.github/workflows/ci.yml` (`L40-L74`, `L69`), `src/Mauren.DynamicDns.Host/Dockerfile` (`L5-L8`)
 - **Problem:** `jobs.docker` builds `platforms: linux/amd64,linux/arm64` on `ubuntu-latest` (`amd64`) without
   `docker/setup-qemu-action`. While `build` uses `--platform=$BUILDPLATFORM`, the `base` stage executes
@@ -110,7 +110,7 @@
 
 ### `P0-3` — Clean Up Git Index Ghost Files (`AD`) & Local SQLite Artifacts
 
-- [ ] **Severity:** Medium | **Layer:** Repo / Host
+- [x] **Severity:** Medium | **Layer:** Repo / Host
 - **Files:** Staged-then-deleted
   `src/Mauren.DynamicDns.Host/Features/Shared/{ModuleLayout,TableBody,TableHeader}.razor`; untracked
   `src/Mauren.DynamicDns.Host/dynamicdns.db`
@@ -126,7 +126,7 @@
 
 ### `P0-4` — Lock Down `NuGet.Config` & `.dockerignore` Security Leaks
 
-- [ ] **Severity:** High | **Layer:** Repo / Security / Docker
+- [x] **Severity:** High | **Layer:** Repo / Security / Docker
 - **Files & Symbols:** `NuGet.Config` (`L3-L11`), `.dockerignore` (`L4-L5`, `L27-L31`, `L47-L56`)
 - **Problem:**
     1. `NuGet.Config` lacks `<packageSourceMapping>` (dependency confusion risk for `Mauren.Api.Client` and unnecessary
@@ -143,7 +143,7 @@
 
 ### `P0-5` — Eliminate All 4 Current Compiler Warnings & Fix `.editorconfig` Root Boundary
 
-- [ ] **Severity:** Medium | **Layer:** Solution-wide
+- [x] **Severity:** Medium | **Layer:** Solution-wide
 - **Files:**
     - `src/Mauren.DynamicDns.Application/Features/Domains/UpdateDomainCommandHandler.cs` (`L28`, `CS1066`)
     - `src/Mauren.DynamicDns.Host/Program.cs` (`L98-L99`, `CS0162` — address in `P3-7` or replace temporary `return;`
@@ -165,7 +165,7 @@
 
 ### `P1-1` — Harden Core Domain Entities, Invariants & Clean Architecture Purity
 
-- [ ] **Severity:** High | **Layer:** `Core`
+- [x] **Severity:** High | **Layer:** `Core`
 - **Files & Symbols:**
     - `src/Mauren.DynamicDns.Core/Entities/Domain.cs` (`L16-L47`, `L70-L93`)
     - `src/Mauren.DynamicDns.Core/Entities/ProviderAccount.cs` (`L15-L43`)
@@ -205,7 +205,7 @@
 
 ### `P1-2` — Redesign `Result` / `Result<T>` with Immutability & Structured `Error`
 
-- [ ] **Severity:** High | **Layer:** `Application`
+- [x] **Severity:** High | **Layer:** `Application`
 - **Files & Symbols:** `src/Mauren.DynamicDns.Application/Abstractions/Messaging/Result.cs` (`L8-L93`)
 - **Problem:**
     1. `IsSuccess`, `Error`, and `Value` have `public set;`, letting callers corrupt invariants.
@@ -229,7 +229,7 @@
 
 ### `P1-3` — Stop Swallowing `OperationCanceledException` & Centralize Unexpected Exception Handling
 
-- [ ] **Severity:** Critical | **Layer:** `Application`
+- [x] **Severity:** Critical | **Layer:** `Application`
 - **Files & Symbols:** All 8 handlers in `src/Mauren.DynamicDns.Application/Features/Domains/` & `Features/Providers/`
   (`HandleAsync`)
 - **Problem:** Every handler wraps its body in
@@ -254,7 +254,7 @@
 
 ### `P1-4` — Reconcile `ValidationBehavior` with `Result` Pattern & Implement Command Validators
 
-- [ ] **Severity:** High | **Layer:** `Application`
+- [x] **Severity:** High | **Layer:** `Application`
 - **Files & Symbols:**
     - `src/Mauren.DynamicDns.Application/Behaviors/ValidationBehavior.cs` (`L12-L57`)
     - `src/Mauren.DynamicDns.Application/Abstractions/Validation/IValidator.cs` (`L8-L19`)
@@ -283,7 +283,7 @@
 
 ### `P1-5` — Fix CQRS Visibility, Request Marker Interfaces & `IDispatcher` Design
 
-- [ ] **Severity:** High | **Layer:** `Application`
+- [x] **Severity:** High | **Layer:** `Application`
 - **Files & Symbols:**
     - `src/Mauren.DynamicDns.Application/Abstractions/Messaging/ICommandHandler.cs` (`L8`, `internal`)
     - `src/Mauren.DynamicDns.Application/Abstractions/Messaging/IQueryHandler.cs` (`L14`, `public`)

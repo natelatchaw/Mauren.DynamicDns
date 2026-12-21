@@ -1,21 +1,16 @@
 ﻿using System.Text;
-using System.Text.Json.Serialization;
 using Mauren.DynamicDns.Core.Compliance;
 
 namespace Mauren.DynamicDns.Core.Entities;
 
 /// <summary>
-///     Base record for provider-specific authentication credentials serialized polymorphically as JSON.
+///     Base record for provider-specific authentication credentials.
 /// </summary>
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
-[JsonDerivedType(typeof(Route53Credential), "route53")]
-[JsonDerivedType(typeof(CloudflareCredential), "cloudflare")]
 public abstract record ProviderCredential
 {
     /// <summary>
     ///     Gets the <see cref="Entities.ProviderType" /> corresponding to this credential record.
     /// </summary>
-    [JsonIgnore]
     public abstract ProviderType ProviderType { get; }
 }
 

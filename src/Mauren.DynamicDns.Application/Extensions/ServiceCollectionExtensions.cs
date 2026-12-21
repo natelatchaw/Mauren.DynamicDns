@@ -12,9 +12,11 @@ namespace Mauren.DynamicDns.Application.Extensions;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    ///     Registers <see cref="IDispatcher" />, the validation <see cref="IPipelineBehavior{TRequest, TResult}" />,
-    ///     and automatically discovers and registers implementations of the following interfaces in the Application assembly:
+    ///     Registers <see cref="IDispatcher" />, the exception-handling and validation
+    ///     <see cref="IPipelineBehavior{TRequest, TResult}" /> middleware, and automatically discovers and registers
+    ///     implementations of the following interfaces in the Application assembly:
     ///     <list type="bullet">
+    ///         <item><see cref="ICommandHandler{TCommand}" /></item>
     ///         <item><see cref="ICommandHandler{TCommand, TResult}" /></item>
     ///         <item><see cref="IQueryHandler{TQuery, TResult}" /></item>
     ///         <item><see cref="IValidator{TRequest}" /></item>
@@ -30,17 +32,20 @@ public static class ServiceCollectionExtensions
         // Add the command and query dispatcher as a scoped service
         services.AddScoped<IDispatcher, Dispatcher>();
 
+        // Register pipeline behavior for exception handling
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ExceptionHandlingBehavior<,>));
         // Register pipeline behavior for validation
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
         // Get all types in the assembly
         IEnumerable<Type> types = assembly.GetTypes()
-            // Filter to non-abstract class types
-            .Where((Type type) => type is { IsClass: true, IsAbstract: false });
+            // Filter to concrete non-generic-definition class types
+            .Where((Type type) => type is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false });
 
         // Define the open generic types to scan and register
         List<Type> targetGenericTypeDefinitions = new List<Type>
         {
+            typeof(ICommandHandler<>),
             typeof(ICommandHandler<,>),
             typeof(IQueryHandler<,>),
             typeof(IValidator<>),

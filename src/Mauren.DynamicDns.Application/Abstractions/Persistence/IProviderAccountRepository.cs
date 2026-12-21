@@ -1,5 +1,4 @@
-﻿using Mauren.DynamicDns.Application.Features.Providers;
-using Mauren.DynamicDns.Core.Entities;
+﻿using Mauren.DynamicDns.Core.Entities;
 
 namespace Mauren.DynamicDns.Application.Abstractions.Persistence;
 
@@ -9,19 +8,11 @@ namespace Mauren.DynamicDns.Application.Abstractions.Persistence;
 public interface IProviderAccountRepository
 {
     /// <summary>
-    ///     Retrieves summary projections for all configured provider accounts.
+    ///     Stages a new <see cref="ProviderAccount" /> for insertion on the next
+    ///     <see cref="IUnitOfWork.SaveChangesAsync" /> call.
     /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the query.</param>
-    /// <returns>A read-only collection of <see cref="ProviderAccountSummary" /> projections.</returns>
-    Task<IReadOnlyCollection<ProviderAccountSummary>> GetSummariesAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>
-    ///     Retrieves a summary projection for the provider account with the specified identifier.
-    /// </summary>
-    /// <param name="id">The unique identifier of the provider account.</param>
-    /// <param name="cancellationToken">A token used to cancel the query.</param>
-    /// <returns>The matching <see cref="ProviderAccountSummary" />, or <see langword="null" /> if no account exists with <paramref name="id" />.</returns>
-    Task<ProviderAccountSummary?> GetSummaryAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <param name="providerAccount">The provider account entity to stage.</param>
+    void Add(ProviderAccount providerAccount);
 
     /// <summary>
     ///     Persists a new <see cref="ProviderAccount" /> to the underlying data store.
@@ -40,7 +31,8 @@ public interface IProviderAccountRepository
     Task<ProviderAccount?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Stages updates to an existing <see cref="ProviderAccount" /> entity to be persisted when <see cref="SaveChangesAsync" /> is called.
+    ///     Stages updates to an existing <see cref="ProviderAccount" /> entity to be persisted when
+    ///     <see cref="IUnitOfWork.SaveChangesAsync" /> is called.
     /// </summary>
     /// <param name="providerAccount">The modified provider account entity to update.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
@@ -54,12 +46,5 @@ public interface IProviderAccountRepository
     /// <param name="id">The unique identifier of the provider account to delete.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>A task that completes when the deletion has been processed.</returns>
-    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    ///     Flushes any pending tracked changes to the underlying data store.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the save operation.</param>
-    /// <returns>A task that completes when pending changes have been saved.</returns>
-    Task SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task<Boolean> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }

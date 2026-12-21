@@ -1,7 +1,6 @@
 ﻿@using Mauren.DynamicDns.Application.Abstractions.Messaging
 @using Mauren.DynamicDns.Application.Features.Providers
 @using Mauren.DynamicDns.Core.Entities
-@using Mauren.DynamicDns.Host.Features.Shared
 @attribute [Route(Routes.Providers.EditTemplate)]
 @inject NavigationManager Navigation
 @inject IDispatcher Dispatcher
@@ -33,12 +32,12 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        Result<ProviderAccountSummary> result = await Dispatcher
-                .DispatchAsync<GetProviderAccountSummaryQuery, ProviderAccountSummary>(new GetProviderAccountSummaryQuery(Id));
+        Result<ProviderAccountSummary> result =
+                await Dispatcher.DispatchAsync(new GetProviderAccountSummaryQuery(Id));
 
         if (result.Error is { } error)
         {
-            _errorMessage = error;
+            _errorMessage = error.Message;
             return;
         }
 

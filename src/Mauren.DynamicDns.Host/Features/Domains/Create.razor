@@ -2,7 +2,6 @@
 @using Mauren.DynamicDns.Application.Features.Domains
 @using Mauren.DynamicDns.Application.Features.Providers
 @using Mauren.DynamicDns.Host.Features.Domains.Components
-@using Mauren.DynamicDns.Host.Features.Shared
 @attribute [Route(Routes.Domains.CreateTemplate)]
 @inject NavigationManager Navigation
 @inject IDispatcher Dispatcher
@@ -65,12 +64,12 @@
     {
         Model ??= new DomainFormModel();
 
-        Result<IReadOnlyCollection<ProviderAccountSummary>> result = await Dispatcher
-                .DispatchAsync<GetProviderAccountSummariesQuery, IReadOnlyCollection<ProviderAccountSummary>>(new GetProviderAccountSummariesQuery());
+        Result<IReadOnlyCollection<ProviderAccountSummary>> result =
+                await Dispatcher.DispatchAsync(new GetProviderAccountSummariesQuery());
 
         if (result.Error is { } error)
         {
-            _errorMessage = error;
+            _errorMessage = error.Message;
             return;
         }
 
@@ -90,11 +89,11 @@
     {
         _errorMessage = null;
         CreateDomainCommand command = new(Model!.Name, Model.AccountId!.Value, Model.ZoneId);
-        Result result = await Dispatcher.DispatchAsync(command);
+        Result<Guid> result = await Dispatcher.DispatchAsync(command);
 
         if (result.Error is { } error)
         {
-            _errorMessage = error;
+            _errorMessage = error.Message;
             return;
         }
 

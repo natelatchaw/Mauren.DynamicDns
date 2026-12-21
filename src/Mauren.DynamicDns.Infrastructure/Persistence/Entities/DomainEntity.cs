@@ -17,11 +17,21 @@ internal sealed class DomainEntity
     /// <summary>
     ///     Initializes a new instance of the <see cref="DomainEntity" /> class.
     /// </summary>
+    /// <param name="id">The unique identifier of the domain record.</param>
     /// <param name="name">The fully qualified domain name to synchronize.</param>
     /// <param name="accountId">The identifier of the associated <see cref="ProviderAccountEntity" />.</param>
     /// <param name="zoneId">The optional provider-specific hosted zone identifier.</param>
-    public DomainEntity(String name, Guid accountId, String? zoneId = null)
+    /// <exception cref="ArgumentException"><paramref name="id" /> is <see cref="Guid.Empty" />.</exception>
+    public DomainEntity(Guid id, String name, Guid accountId, String? zoneId = null)
     {
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException($"{nameof(id)} cannot be empty", nameof(id));
+        }
+
+        ArgumentNullException.ThrowIfNull(name);
+
+        Id = id;
         Name = name;
         ZoneId = zoneId;
         AccountId = accountId;

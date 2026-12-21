@@ -7,37 +7,58 @@ namespace Mauren.DynamicDns.Application.Features.Providers;
 /// <summary>
 ///     Handles <see cref="CreateProviderAccountCommand" /> by constructing and persisting a new <see cref="ProviderAccount" />.
 /// </summary>
-public class CreateProviderAccountCommandHandler : ICommandHandler<CreateProviderAccountCommand, Result>
+internal sealed class CreateProviderAccountCommandHandler : ICommandHandler<CreateProviderAccountCommand, Guid>
 {
+    /// <summary>
+    ///     The query port used to check for duplicate provider account names.
+    /// </summary>
+    private readonly IProviderAccountQueries _accountQueries;
+
     /// <summary>
     ///     The repository used to persist provider accounts.
     /// </summary>
-    private readonly IProviderAccountRepository _repository;
+    private readonly IProviderAccountRepository _accountRepository;
+
+    /// <summary>
+    ///     The unit of work used to commit changes.
+    /// </summary>
+    private readonly IUnitOfWork _unitOfWork;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="CreateProviderAccountCommandHandler" /> class.
     /// </summary>
-    /// <param name="repository">The repository used to persist provider accounts.</param>
-    public CreateProviderAccountCommandHandler(IProviderAccountRepository repository)
+    /// <param name="accountRepository">The repository used to persist provider accounts.</param>
+    /// <param name="accountQueries">The query port used to check for duplicate account names.</param>
+    /// <param name="unitOfWork">The unit of work used to commit changes.</param>
+    public CreateProviderAccountCommandHandler(
+        IProviderAccountRepository accountRepository,
+        IProviderAccountQueries accountQueries,
+        IUnitOfWork unitOfWork)
     {
-        _repository = repository;
+        ArgumentNullException.ThrowIfNull(accountRepository);
+        ArgumentNullException.ThrowIfNull(accountQueries);
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+
+        _accountRepository = accountRepository;
+        _accountQueries = accountQueries;
+        _unitOfWork = unitOfWork;
     }
 
     /// <inheritdoc />
-    async ValueTask<Result> ICommandHandler<CreateProviderAccountCommand, Result>.HandleAsync(
-        CreateProviderAccountCommand command, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> HandleAsync(
+        CreateProviderAccountCommand command, CancellationToken cancellationToken = default)
     {
-        try
+        if (await _accountQueries.ExistsByNameAsync(command.Name, Guid.Empty, cancellationToken))
         {
-            ProviderAccount account = new(command.Name, command.ProviderCredential);
-            await _repository.CreateAsync(account, cancellationToken);
-            await _repository.SaveChangesAsync(cancellationToken);
+            Error error = Error.Conflict("ProviderAccount.DuplicateName",
+                $"A provider account named '{command.Name}' already exists");
+            return Result.Failure<Guid>(error);
+        }
 
-            return Result.Success();
-        }
-        catch (Exception exception)
-        {
-            return Result.Failure(exception.Message);
-        }
+        ProviderAccount account = new(command.Name, command.ProviderCredential);
+        _accountRepository.Add(account);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(account.Id);
     }
 }

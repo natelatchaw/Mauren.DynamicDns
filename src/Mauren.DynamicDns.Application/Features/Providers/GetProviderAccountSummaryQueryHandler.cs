@@ -6,41 +6,36 @@ namespace Mauren.DynamicDns.Application.Features.Providers;
 /// <summary>
 ///     Handles <see cref="GetProviderAccountSummaryQuery" /> by loading a single provider account summary from persistence.
 /// </summary>
-public class
+internal sealed class
     GetProviderAccountSummaryQueryHandler : IQueryHandler<GetProviderAccountSummaryQuery,
-    Result<ProviderAccountSummary>>
+    ProviderAccountSummary>
 {
     /// <summary>
-    ///     The repository used to query provider account summaries.
+    ///     The query port used to query provider account summaries.
     /// </summary>
-    private readonly IProviderAccountRepository _repository;
+    private readonly IProviderAccountQueries _accountQueries;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="GetProviderAccountSummaryQueryHandler" /> class.
     /// </summary>
-    /// <param name="repository">The repository used to query provider account summaries.</param>
-    public GetProviderAccountSummaryQueryHandler(IProviderAccountRepository repository)
+    /// <param name="accountQueries">The query port used to query provider account summaries.</param>
+    public GetProviderAccountSummaryQueryHandler(IProviderAccountQueries accountQueries)
     {
-        _repository = repository;
+        _accountQueries = accountQueries;
     }
 
     /// <inheritdoc />
-    async ValueTask<Result<ProviderAccountSummary>>
-        IQueryHandler<GetProviderAccountSummaryQuery, Result<ProviderAccountSummary>>.HandleAsync(
-            GetProviderAccountSummaryQuery query, CancellationToken cancellationToken)
+    public async Task<Result<ProviderAccountSummary>>
+        HandleAsync(
+            GetProviderAccountSummaryQuery query, CancellationToken cancellationToken = default)
     {
-        try
+        ProviderAccountSummary? result = await _accountQueries.GetSummaryAsync(query.Id, cancellationToken);
+        if (result is null)
         {
-            ProviderAccountSummary? result = await _repository.GetSummaryAsync(query.Id, cancellationToken);
-            return result switch
-            {
-                not null => Result<ProviderAccountSummary>.Success(result),
-                null => Result<ProviderAccountSummary>.Failure("Provider Account not found"),
-            };
+            Error error = Error.NotFound("Provider.NotFound", $"Provider '{query.Id}' was not found'");
+            return Result.Failure<ProviderAccountSummary>(error);
         }
-        catch (Exception exception)
-        {
-            return Result<ProviderAccountSummary>.Failure(exception.Message);
-        }
+
+        return Result.Success(result);
     }
 }

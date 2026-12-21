@@ -1,5 +1,4 @@
 ﻿using Mauren.DynamicDns.Application.Abstractions.Persistence;
-using Mauren.DynamicDns.Application.Features.Providers;
 using Mauren.DynamicDns.Core.Entities;
 using Mauren.DynamicDns.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -33,27 +32,14 @@ internal class ProviderAccountRepository : IProviderAccountRepository
     }
 
     /// <inheritdoc />
-    async Task<IReadOnlyCollection<ProviderAccountSummary>> IProviderAccountRepository.GetSummariesAsync(
-        CancellationToken cancellationToken)
+    void IProviderAccountRepository.Add(ProviderAccount providerAccount)
     {
-        IQueryable<ProviderAccountSummary> query = _dbContext.ProviderAccounts
-            .AsNoTracking()
-            .OrderBy(providerAccount => providerAccount.Name)
-            .Select(providerAccount =>
-                new ProviderAccountSummary(providerAccount.Id, providerAccount.Name, providerAccount.ProviderType));
-        return await query.ToListAsync(cancellationToken);
-    }
+        ArgumentNullException.ThrowIfNull(providerAccount);
 
-    /// <inheritdoc />
-    async Task<ProviderAccountSummary?> IProviderAccountRepository.GetSummaryAsync(Guid id,
-        CancellationToken cancellationToken)
-    {
-        IQueryable<ProviderAccountSummary> query = _dbContext.ProviderAccounts
-            .AsNoTracking()
-            .Where(providerAccount => providerAccount.Id == id)
-            .Select(providerAccount =>
-                new ProviderAccountSummary(providerAccount.Id, providerAccount.Name, providerAccount.ProviderType));
-        return await query.SingleOrDefaultAsync(cancellationToken);
+        String encryptedCredential = _credentialProtector.Protect(providerAccount.Credential);
+        ProviderAccountEntity providerAccountEntity = new(providerAccount.Id, providerAccount.Name,
+            providerAccount.ProviderType, encryptedCredential);
+        _dbContext.ProviderAccounts.Add(providerAccountEntity);
     }
 
     /// <inheritdoc />
@@ -62,7 +48,7 @@ internal class ProviderAccountRepository : IProviderAccountRepository
     {
         String encryptedCredential = _credentialProtector.Protect(providerAccount.Credential);
         ProviderAccountEntity accountEntity =
-            new(providerAccount.Name, providerAccount.ProviderType, encryptedCredential);
+            new(providerAccount.Id, providerAccount.Name, providerAccount.ProviderType, encryptedCredential);
         await _dbContext.ProviderAccounts.AddAsync(accountEntity, cancellationToken);
     }
 
@@ -71,16 +57,15 @@ internal class ProviderAccountRepository : IProviderAccountRepository
     {
         IQueryable<ProviderAccountEntity> query = _dbContext.ProviderAccounts
             .AsNoTracking()
-            .Where(domain => domain.Id == id);
+            .Where(providerAccount => providerAccount.Id == id);
         ProviderAccountEntity? providerAccountEntity = await query.SingleOrDefaultAsync(cancellationToken);
-        if (providerAccountEntity is null) return null;
+        if (providerAccountEntity is null)
+        {
+            return null;
+        }
 
         ProviderCredential credential = _credentialProtector.Unprotect(providerAccountEntity.EncryptedCredential);
-        ProviderAccount providerAccount = new(providerAccountEntity.Name, credential)
-        {
-            Id = providerAccountEntity.Id,
-            ProviderType = providerAccountEntity.ProviderType
-        };
+        ProviderAccount providerAccount = new(providerAccountEntity.Name, credential, providerAccountEntity.Id);
         return providerAccount;
     }
 
@@ -89,9 +74,13 @@ internal class ProviderAccountRepository : IProviderAccountRepository
         CancellationToken cancellationToken)
     {
         Object[] keyValues = [providerAccount.Id];
-        ProviderAccountEntity? providerAccountEntity =
-            await _dbContext.ProviderAccounts.FindAsync(keyValues, cancellationToken);
-        if (providerAccountEntity is null) throw new KeyNotFoundException();
+        ProviderAccountEntity? providerAccountEntity = await _dbContext.ProviderAccounts
+            .FindAsync(keyValues, cancellationToken);
+        if (providerAccountEntity is null)
+        {
+            throw new KeyNotFoundException($"Provider account '{providerAccount.Id}' was not found");
+        }
+
         providerAccountEntity.Rename(providerAccount.Name);
         providerAccountEntity.SetProviderType(providerAccount.ProviderType);
         String encryptedCredential = _credentialProtector.Protect(providerAccount.Credential);
@@ -99,16 +88,18 @@ internal class ProviderAccountRepository : IProviderAccountRepository
     }
 
     /// <inheritdoc />
-    async Task IProviderAccountRepository.DeleteAsync(Guid id, CancellationToken cancellationToken)
+    async Task<Boolean> IProviderAccountRepository.DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        IQueryable<ProviderAccountEntity> query = _dbContext.ProviderAccounts
-            .Where(providerAccount => providerAccount.Id == id);
-        await query.ExecuteDeleteAsync(cancellationToken);
-    }
+        Object[] keyValues = [id];
+        ProviderAccountEntity? providerAccountEntity = await _dbContext.ProviderAccounts
+            .FindAsync(keyValues, cancellationToken);
 
-    /// <inheritdoc />
-    async Task IProviderAccountRepository.SaveChangesAsync(CancellationToken cancellationToken)
-    {
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        if (providerAccountEntity is null)
+        {
+            return false;
+        }
+
+        _dbContext.ProviderAccounts.Remove(providerAccountEntity);
+        return true;
     }
 }

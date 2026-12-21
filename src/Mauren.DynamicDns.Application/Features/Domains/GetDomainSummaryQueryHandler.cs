@@ -6,38 +6,33 @@ namespace Mauren.DynamicDns.Application.Features.Domains;
 /// <summary>
 ///     Handles <see cref="GetDomainSummaryQuery" /> by loading a single domain summary projection from persistence.
 /// </summary>
-public class GetDomainSummaryQueryHandler : IQueryHandler<GetDomainSummaryQuery, Result<DomainSummary>>
+internal sealed class GetDomainSummaryQueryHandler : IQueryHandler<GetDomainSummaryQuery, DomainSummary>
 {
     /// <summary>
-    ///     The repository used to query domain summaries.
+    ///     The query port used to query domain summaries.
     /// </summary>
-    private readonly IDomainRepository _domainRepository;
+    private readonly IDomainQueries _domainQueries;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="GetDomainSummaryQueryHandler" /> class.
     /// </summary>
-    /// <param name="domainRepository">The repository used to query domain summaries.</param>
-    public GetDomainSummaryQueryHandler(IDomainRepository domainRepository)
+    /// <param name="domainQueries">The query port used to query domain summaries.</param>
+    public GetDomainSummaryQueryHandler(IDomainQueries domainQueries)
     {
-        _domainRepository = domainRepository;
+        _domainQueries = domainQueries;
     }
 
     /// <inheritdoc />
-    async ValueTask<Result<DomainSummary>> IQueryHandler<GetDomainSummaryQuery, Result<DomainSummary>>.HandleAsync(
-        GetDomainSummaryQuery query, CancellationToken cancellationToken)
+    public async Task<Result<DomainSummary>> HandleAsync(
+        GetDomainSummaryQuery query, CancellationToken cancellationToken = default)
     {
-        try
+        DomainSummary? result = await _domainQueries.GetSummaryAsync(query.Id, cancellationToken);
+        if (result is null)
         {
-            DomainSummary? result = await _domainRepository.GetSummaryAsync(query.Id, cancellationToken);
-            return result switch
-            {
-                not null => Result<DomainSummary>.Success(result),
-                null => Result<DomainSummary>.Failure("Domain not found"),
-            };
+            Error error = Error.NotFound("Domain.NotFound", $"Domain '{query.Id}' was not found");
+            return Result.Failure<DomainSummary>(error);
         }
-        catch (Exception exception)
-        {
-            return Result<DomainSummary>.Failure(exception.Message);
-        }
+
+        return Result.Success(result);
     }
 }

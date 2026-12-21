@@ -6,34 +6,44 @@ namespace Mauren.DynamicDns.Application.Features.Domains;
 /// <summary>
 ///     Handles <see cref="DeleteDomainCommand" /> by deleting the specified domain from persistence.
 /// </summary>
-public class DeleteDomainCommandHandler : ICommandHandler<DeleteDomainCommand, Result>
+internal sealed class DeleteDomainCommandHandler : ICommandHandler<DeleteDomainCommand>
 {
     /// <summary>
     ///     The repository used to delete domain entities.
     /// </summary>
-    private readonly IDomainRepository _repository;
+    private readonly IDomainRepository _domainRepository;
+
+    /// <summary>
+    ///     The unit of work used to commit changes.
+    /// </summary>
+    private readonly IUnitOfWork _unitOfWork;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="DeleteDomainCommandHandler" /> class.
     /// </summary>
-    /// <param name="repository">The repository used to delete domain entities.</param>
-    public DeleteDomainCommandHandler(IDomainRepository repository)
+    /// <param name="domainRepository">The repository used to delete domain entities.</param>
+    /// <param name="unitOfWork">The unit of work used to commit changes.</param>
+    public DeleteDomainCommandHandler(IDomainRepository domainRepository, IUnitOfWork unitOfWork)
     {
-        _repository = repository;
+        ArgumentNullException.ThrowIfNull(domainRepository);
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+
+        _domainRepository = domainRepository;
+        _unitOfWork = unitOfWork;
     }
 
     /// <inheritdoc />
-    async ValueTask<Result> ICommandHandler<DeleteDomainCommand, Result>.HandleAsync(DeleteDomainCommand command,
-        CancellationToken cancellationToken)
+    public async Task<Result> HandleAsync(DeleteDomainCommand command,
+        CancellationToken cancellationToken = default)
     {
-        try
+        Boolean isDeleted = await _domainRepository.DeleteAsync(command.Id, cancellationToken);
+        if (!isDeleted)
         {
-            await _repository.DeleteAsync(command.Id, cancellationToken);
-            return Result.Success();
+            Error error = Error.NotFound("Domain.NotFound", $"Domain '{command.Id}' was not found");
+            return Result.Failure(error);
         }
-        catch (Exception exception)
-        {
-            return Result.Failure(exception.Message);
-        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 }

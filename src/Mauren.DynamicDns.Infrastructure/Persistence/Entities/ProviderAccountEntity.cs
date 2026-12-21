@@ -18,18 +18,25 @@ internal sealed class ProviderAccountEntity
     /// <summary>
     ///     Initializes a new instance of the <see cref="ProviderAccountEntity" /> class.
     /// </summary>
+    /// <param name="id">The unique identifier of the provider account record.</param>
     /// <param name="name">The display name for the provider account.</param>
     /// <param name="providerType">The DNS provider service type associated with the account.</param>
     /// <param name="encryptedCredential">The protected credential payload produced by <see cref="ICredentialProtector" />.</param>
     /// <exception cref="ArgumentException">
-    ///     <paramref name="name" /> or <paramref name="encryptedCredential" /> is <see langword="null" />, empty, or
-    ///     whitespace.
+    ///     <paramref name="id" /> is <see cref="Guid.Empty" />, or <paramref name="name" /> or
+    ///     <paramref name="encryptedCredential" /> is <see langword="null" />, empty, or whitespace.
     /// </exception>
-    public ProviderAccountEntity(String name, ProviderType providerType, String encryptedCredential)
+    public ProviderAccountEntity(Guid id, String name, ProviderType providerType, String encryptedCredential)
     {
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException($"{nameof(id)} cannot be empty", nameof(id));
+        }
+
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedCredential);
 
+        Id = id;
         Name = name;
         ProviderType = providerType;
         EncryptedCredential = encryptedCredential;

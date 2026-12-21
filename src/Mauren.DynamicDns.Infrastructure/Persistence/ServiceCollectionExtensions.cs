@@ -1,4 +1,5 @@
-﻿using Mauren.DynamicDns.Infrastructure.Persistence.Repositories;
+﻿using Mauren.DynamicDns.Application.Abstractions.Persistence;
+using Mauren.DynamicDns.Infrastructure.Persistence.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +35,9 @@ public static class ServiceCollectionExtensions
             options.UseSqlite(connectionString,
                 builder => { builder.MigrationsAssembly(typeof(AppDbContext).Assembly); });
         });
+
+        // Add UnitOfWork
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddDataProtection();
         services.AddSingleton<ICredentialProtector, CredentialProtector>();

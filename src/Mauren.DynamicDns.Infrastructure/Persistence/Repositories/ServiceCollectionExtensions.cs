@@ -1,4 +1,5 @@
 ﻿using Mauren.DynamicDns.Application.Abstractions.Persistence;
+using Mauren.DynamicDns.Infrastructure.Persistence.Queries;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Mauren.DynamicDns.Infrastructure.Persistence.Repositories;
@@ -17,9 +18,11 @@ public static class ServiceCollectionExtensions
     {
         // Add ProviderAccount repository
         services.AddScoped<IProviderAccountRepository, ProviderAccountRepository>();
+        services.AddScoped<IProviderAccountQueries, ProviderAccountQueries>();
 
         // Add Domain repository
         services.AddScoped<IDomainRepository, DomainRepository>();
+        services.AddScoped<IDomainQueries, DomainQueries>();
 
         return services;
     }

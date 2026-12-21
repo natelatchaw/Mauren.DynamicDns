@@ -93,12 +93,12 @@
         _errorMessage = null;
         _entries.Clear();
 
-        Result<IReadOnlyCollection<DomainSummary>> result = await Dispatcher
-                .DispatchAsync<GetDomainSummariesQuery, IReadOnlyCollection<DomainSummary>>(new GetDomainSummariesQuery());
+        Result<IReadOnlyCollection<DomainSummary>> result =
+                await Dispatcher.DispatchAsync(new GetDomainSummariesQuery());
 
         if (result.Error is { } error)
         {
-            _errorMessage = error;
+            _errorMessage = error.Message;
             return;
         }
 

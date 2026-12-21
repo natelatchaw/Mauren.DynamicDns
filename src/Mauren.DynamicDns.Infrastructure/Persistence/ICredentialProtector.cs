@@ -41,9 +41,9 @@ public class CredentialProtector : ICredentialProtector
     private readonly IDataProtector _dataProtector;
 
     /// <summary>
-    ///     Optional JSON serializer options applied during credential serialization and deserialization.
+    ///     JSON serializer options configured with <see cref="ProviderCredentialJsonConverter" />.
     /// </summary>
-    private readonly JsonSerializerOptions? _serializerOptions;
+    private readonly JsonSerializerOptions _serializerOptions;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="CredentialProtector" /> class.
@@ -54,7 +54,10 @@ public class CredentialProtector : ICredentialProtector
         JsonSerializerOptions? serializerOptions = null)
     {
         _dataProtector = dataProtectionProvider.CreateProtector(Purpose);
-        _serializerOptions = serializerOptions;
+        _serializerOptions = serializerOptions is null
+            ? new JsonSerializerOptions()
+            : new JsonSerializerOptions(serializerOptions);
+        _serializerOptions.Converters.Add(new ProviderCredentialJsonConverter());
     }
 
     /// <inheritdoc />

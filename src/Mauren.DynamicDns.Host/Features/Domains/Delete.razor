@@ -65,24 +65,23 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        Result<IReadOnlyCollection<ProviderAccountSummary>> accountsResult = await Dispatcher
-            .DispatchAsync<GetProviderAccountSummariesQuery, IReadOnlyCollection<ProviderAccountSummary>>(new GetProviderAccountSummariesQuery());
+        Result<IReadOnlyCollection<ProviderAccountSummary>> accountsResult =
+                await Dispatcher.DispatchAsync(new GetProviderAccountSummariesQuery());
 
         if (accountsResult.Error is { } accountsError)
         {
-            _errorMessage = accountsError;
+            _errorMessage = accountsError.Message;
             return;
         }
 
         accountsResult.TryGetValue(out IReadOnlyCollection<ProviderAccountSummary>? accounts);
         _accounts.AddRange(accounts ?? []);
 
-        Result<DomainSummary> domainResult = await Dispatcher
-            .DispatchAsync<GetDomainSummaryQuery, DomainSummary>(new GetDomainSummaryQuery(Id));
+        Result<DomainSummary> domainResult = await Dispatcher.DispatchAsync(new GetDomainSummaryQuery(Id));
 
         if (domainResult.Error is { } domainError)
         {
-            _errorMessage = domainError;
+            _errorMessage = domainError.Message;
             return;
         }
 
@@ -115,7 +114,7 @@
 
         if (result.Error is { } error)
         {
-            _errorMessage = error;
+            _errorMessage = error.Message;
             return;
         }
 

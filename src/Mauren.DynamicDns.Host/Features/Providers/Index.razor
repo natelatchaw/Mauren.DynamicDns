@@ -108,12 +108,12 @@
         _errorMessage = null;
         _entries.Clear();
 
-        Result<IReadOnlyCollection<ProviderAccountSummary>> result = await Dispatcher
-                .DispatchAsync<GetProviderAccountSummariesQuery, IReadOnlyCollection<ProviderAccountSummary>>(new GetProviderAccountSummariesQuery());
+        Result<IReadOnlyCollection<ProviderAccountSummary>> result =
+                await Dispatcher.DispatchAsync(new GetProviderAccountSummariesQuery());
 
         if (result.Error is { } error)
         {
-            _errorMessage = error;
+            _errorMessage = error.Message;
             return;
         }
 

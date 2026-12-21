@@ -4,7 +4,6 @@
 @using Mauren.DynamicDns.Host.Features.Providers.Cloudflare
 @using Mauren.DynamicDns.Host.Features.Providers.Components
 @using Mauren.DynamicDns.Host.Features.Providers.Route53
-@using Mauren.DynamicDns.Host.Features.Shared
 @attribute [Route(Routes.Providers.CreateTemplate)]
 @inject NavigationManager Navigation
 @inject IDispatcher Dispatcher
@@ -113,11 +112,11 @@
     {
         _errorMessage = null;
         CreateProviderAccountCommand command = new(Model.Name, Model.ToCredential());
-        Result result = await Dispatcher.DispatchAsync(command);
+        Result<Guid> result = await Dispatcher.DispatchAsync(command);
 
         if (result.Error is { } error)
         {
-            _errorMessage = error;
+            _errorMessage = error.Message;
             return;
         }
 

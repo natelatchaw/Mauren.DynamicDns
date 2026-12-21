@@ -7,36 +7,73 @@ namespace Mauren.DynamicDns.Application.Features.Domains;
 /// <summary>
 ///     Handles <see cref="CreateDomainCommand" /> by creating and persisting a new <see cref="Domain" /> entity.
 /// </summary>
-public class CreateDomainCommandHandler : ICommandHandler<CreateDomainCommand, Result>
+internal sealed class CreateDomainCommandHandler : ICommandHandler<CreateDomainCommand, Guid>
 {
+    /// <summary>
+    ///     The query port used to verify referenced provider accounts exist.
+    /// </summary>
+    private readonly IProviderAccountQueries _accountQueries;
+
+    /// <summary>
+    ///     The query port used to check for duplicate domain names.
+    /// </summary>
+    private readonly IDomainQueries _domainQueries;
+
     /// <summary>
     ///     The repository used to persist new domain entities.
     /// </summary>
-    private readonly IDomainRepository _repository;
+    private readonly IDomainRepository _domainRepository;
+
+    /// <summary>
+    ///     The unit of work used to commit changes.
+    /// </summary>
+    private readonly IUnitOfWork _unitOfWork;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="CreateDomainCommandHandler" /> class.
     /// </summary>
-    /// <param name="repository">The repository used to persist domain entities.</param>
-    public CreateDomainCommandHandler(IDomainRepository repository)
+    /// <param name="domainRepository">The repository used to persist domain entities.</param>
+    /// <param name="domainQueries">The query port used to check for duplicate domain names.</param>
+    /// <param name="accountQueries">The query port used to verify provider account existence.</param>
+    /// <param name="unitOfWork">The unit of work used to commit changes.</param>
+    public CreateDomainCommandHandler(
+        IDomainRepository domainRepository,
+        IDomainQueries domainQueries,
+        IProviderAccountQueries accountQueries,
+        IUnitOfWork unitOfWork)
     {
-        _repository = repository;
+        ArgumentNullException.ThrowIfNull(domainRepository);
+        ArgumentNullException.ThrowIfNull(domainQueries);
+        ArgumentNullException.ThrowIfNull(accountQueries);
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+
+        _domainRepository = domainRepository;
+        _domainQueries = domainQueries;
+        _accountQueries = accountQueries;
+        _unitOfWork = unitOfWork;
     }
 
     /// <inheritdoc />
-    async ValueTask<Result> ICommandHandler<CreateDomainCommand, Result>.HandleAsync(CreateDomainCommand command,
-        CancellationToken cancellationToken)
+    public async Task<Result<Guid>> HandleAsync(CreateDomainCommand command,
+        CancellationToken cancellationToken = default)
     {
-        try
+        if (!await _accountQueries.ExistsAsync(command.AccountId, cancellationToken))
         {
-            Domain domain = new Domain(command.Name, command.AccountId, command.ZoneId);
-            await _repository.CreateAsync(domain, cancellationToken);
+            Error error = Error.NotFound("ProviderAccount.NotFound",
+                $"Provider account '{command.AccountId}' was not found");
+            return Result.Failure<Guid>(error);
+        }
 
-            return Result.Success();
-        }
-        catch (Exception exception)
+        Domain domain = new(command.Name, command.AccountId, command.ZoneId);
+        if (await _domainQueries.ExistsByNameAsync(domain.Name, cancellationToken: cancellationToken))
         {
-            return Result.Failure(exception.Message);
+            Error error = Error.Conflict("Domain.DuplicateName",
+                $"A domain named '{domain.Name}' already exists");
+            return Result.Failure<Guid>(error);
         }
+
+        _domainRepository.Add(domain);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success(domain.Id);
     }
 }

@@ -7,43 +7,83 @@ namespace Mauren.DynamicDns.Application.Features.Domains;
 /// <summary>
 ///     Handles <see cref="UpdateDomainCommand" /> by loading and updating an existing <see cref="Domain" /> entity.
 /// </summary>
-public class UpdateDomainCommandHandler : ICommandHandler<UpdateDomainCommand, Result>
+internal sealed class UpdateDomainCommandHandler : ICommandHandler<UpdateDomainCommand>
 {
+    /// <summary>
+    ///     The query port used to verify referenced provider accounts exist.
+    /// </summary>
+    private readonly IProviderAccountQueries _accountQueries;
+
+    /// <summary>
+    ///     The query port used to check for duplicate domain names.
+    /// </summary>
+    private readonly IDomainQueries _domainQueries;
+
     /// <summary>
     ///     The repository used to load and update domain entities.
     /// </summary>
-    private readonly IDomainRepository _repository;
+    private readonly IDomainRepository _domainRepository;
+
+    /// <summary>
+    ///     The unit of work used to commit changes.
+    /// </summary>
+    private readonly IUnitOfWork _unitOfWork;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="UpdateDomainCommandHandler" /> class.
     /// </summary>
-    /// <param name="repository">The repository used to load and update domain entities.</param>
-    public UpdateDomainCommandHandler(IDomainRepository repository)
+    /// <param name="domainRepository">The repository used to load and update domain entities.</param>
+    /// <param name="domainQueries">The query port used to check for duplicate domain names.</param>
+    /// <param name="accountQueries">The query port used to verify provider account existence.</param>
+    /// <param name="unitOfWork">The unit of work used to commit changes.</param>
+    public UpdateDomainCommandHandler(
+        IDomainRepository domainRepository,
+        IDomainQueries domainQueries,
+        IProviderAccountQueries accountQueries,
+        IUnitOfWork unitOfWork)
     {
-        _repository = repository;
+        ArgumentNullException.ThrowIfNull(domainRepository);
+        ArgumentNullException.ThrowIfNull(domainQueries);
+        ArgumentNullException.ThrowIfNull(accountQueries);
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+
+        _domainRepository = domainRepository;
+        _domainQueries = domainQueries;
+        _accountQueries = accountQueries;
+        _unitOfWork = unitOfWork;
     }
 
     /// <inheritdoc />
-    async ValueTask<Result> ICommandHandler<UpdateDomainCommand, Result>.HandleAsync(UpdateDomainCommand command,
-        CancellationToken cancellationToken)
+    public async Task<Result> HandleAsync(UpdateDomainCommand command,
+        CancellationToken cancellationToken = default)
     {
-        try
+        Domain? domain = await _domainRepository.GetByIdAsync(command.Id, cancellationToken);
+        if (domain is null)
         {
-            Domain? domain = await _repository.GetByIdAsync(command.Id, cancellationToken);
-            if (domain is null)
-                return Result.Failure($"Could not find domain {command.Id}");
-
-            domain.Rename(command.Name);
-            domain.ChangeAccountId(command.AccountId);
-            domain.ChangeZoneId(command.ZoneId);
-
-            await _repository.UpdateAsync(domain, cancellationToken);
-            await _repository.SaveChangesAsync(cancellationToken);
-            return Result.Success();
+            Error error = Error.NotFound("Domain.NotFound", $"Domain '{command.Name}' was not found");
+            return Result.Failure(error);
         }
-        catch (Exception exception)
+
+        if (!await _accountQueries.ExistsAsync(command.AccountId, cancellationToken))
         {
-            return Result.Failure(exception.Message);
+            Error error = Error.NotFound("ProviderAccount.NotFound",
+                $"Provider account '{command.AccountId}' was not found");
+            return Result.Failure(error);
         }
+
+        domain.Rename(command.Name);
+        if (await _domainQueries.ExistsByNameAsync(domain.Name, command.Id, cancellationToken))
+        {
+            Error error = Error.Conflict("Domain.DuplicateName",
+                $"A domain named '{domain.Name}' already exists");
+            return Result.Failure(error);
+        }
+
+        domain.ChangeAccountId(command.AccountId);
+        domain.ChangeZoneId(command.ZoneId);
+
+        await _domainRepository.UpdateAsync(domain, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 }

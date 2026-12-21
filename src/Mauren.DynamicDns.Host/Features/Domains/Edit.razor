@@ -2,7 +2,6 @@
 @using Mauren.DynamicDns.Application.Features.Domains
 @using Mauren.DynamicDns.Application.Features.Providers
 @using Mauren.DynamicDns.Host.Features.Domains.Components
-@using Mauren.DynamicDns.Host.Features.Shared
 @attribute [Route(Routes.Domains.EditTemplate)]
 @inject NavigationManager Navigation
 @inject IDispatcher Dispatcher
@@ -69,12 +68,12 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        Result<IReadOnlyCollection<ProviderAccountSummary>> accountsResult = await Dispatcher
-                .DispatchAsync<GetProviderAccountSummariesQuery, IReadOnlyCollection<ProviderAccountSummary>>(new GetProviderAccountSummariesQuery());
+        Result<IReadOnlyCollection<ProviderAccountSummary>> accountsResult =
+                await Dispatcher.DispatchAsync(new GetProviderAccountSummariesQuery());
 
         if (accountsResult.Error is { } accountsError)
         {
-            _errorMessage = accountsError;
+            _errorMessage = accountsError.Message;
             return;
         }
 
@@ -86,12 +85,11 @@
             return;
         }
 
-        Result<DomainSummary> domainResult = await Dispatcher
-                .DispatchAsync<GetDomainSummaryQuery, DomainSummary>(new GetDomainSummaryQuery(Id));
+        Result<DomainSummary> domainResult = await Dispatcher.DispatchAsync(new GetDomainSummaryQuery(Id));
 
         if (domainResult.Error is { } domainError)
         {
-            _errorMessage = domainError;
+            _errorMessage = domainError.Message;
             return;
         }
 
@@ -121,7 +119,7 @@
 
         if (result.Error is { } error)
         {
-            _errorMessage = error;
+            _errorMessage = error.Message;
             return;
         }
 

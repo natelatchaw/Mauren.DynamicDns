@@ -10,15 +10,21 @@ public class ProviderAccount
     /// </summary>
     /// <param name="name">The display name for the provider account.</param>
     /// <param name="credential">The provider-specific credentials; its <see cref="ProviderCredential.ProviderType" /> determines <see cref="ProviderType" />.</param>
-    /// <exception cref="ArgumentException"><paramref name="name" /> is <see langword="null" />, empty, or whitespace.</exception>
+    /// <param name="id">An optional pre-assigned identifier, or <see langword="null" /> to generate a new version 7 <see cref="Guid" />.</param>
+    /// <exception cref="ArgumentException"><paramref name="name" /> is <see langword="null" />, empty, or whitespace, or <paramref name="id" /> is <see cref="Guid.Empty" />.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="credential" /> is <see langword="null" />.</exception>
-    public ProviderAccount(String name, ProviderCredential credential)
+    public ProviderAccount(String name, ProviderCredential credential, Guid? id = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(credential);
 
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("Id cannot be empty.", nameof(id));
+        }
+
+        Id = id ?? Guid.CreateVersion7();
         Name = name;
-        ProviderType = credential.ProviderType;
         Credential = credential;
     }
 
@@ -30,17 +36,17 @@ public class ProviderAccount
     /// <summary>
     ///     The user-defined display name for this provider account.
     /// </summary>
-    public String Name { get; private set; } = String.Empty;
+    public String Name { get; private set; }
 
     /// <summary>
     ///     The DNS provider service associated with this account.
     /// </summary>
-    public ProviderType ProviderType { get; init; }
+    public ProviderType ProviderType => Credential.ProviderType;
 
     /// <summary>
     ///     The provider-specific authentication credentials for this account.
     /// </summary>
-    public ProviderCredential Credential { get; private set; } = null!;
+    public ProviderCredential Credential { get; private set; }
 
     /// <summary>
     ///     Updates the display name of this provider account.

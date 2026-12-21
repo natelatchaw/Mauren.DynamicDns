@@ -15,7 +15,7 @@ internal sealed class ValidationBehavior<TRequest, TResult> : IPipelineBehavior<
     /// <summary>
     ///     The collection of <see cref="IValidator{TRequest}" /> instances registered for <typeparamref name="TRequest" />.
     /// </summary>
-    private readonly IEnumerable<IValidator<TRequest>> _validators;
+    private readonly IValidator<TRequest>[] _validators;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ValidationBehavior{TRequest, TResult}" /> class.
@@ -23,35 +23,38 @@ internal sealed class ValidationBehavior<TRequest, TResult> : IPipelineBehavior<
     /// <param name="validators">A collection of <see cref="IValidator{TRequest}" /> instances registered for <typeparamref name="TRequest" />.</param>
     public ValidationBehavior(IEnumerable<IValidator<TRequest>> validators)
     {
-        _validators = validators;
+        _validators = [.. validators];
     }
 
     /// <inheritdoc />
-    async ValueTask<TResult> IPipelineBehavior<TRequest, TResult>.HandleAsync(TRequest request,
+    public async Task<TResult> HandleAsync(TRequest request,
         RequestHandlerDelegate<TResult> next, CancellationToken cancellationToken)
     {
         // If no validators are registered for this request
-        if (_validators.Any() is false)
+        if (_validators.Length == 0)
         {
             // Continue the pipeline
-            return await next();
+            return await next(cancellationToken);
         }
 
-        // Get a collection of validation errors from the collection of validators
-        List<ValidationError> errors = _validators
-            // Select each validator's collection of validation errors
-            .SelectMany((IValidator<TRequest> validator) => validator.Validate(request))
-            // Output to a list
-            .ToList();
+        List<ValidationError> validationErrors = [];
+        // Iterate over the collection of validators
+        foreach (IValidator<TRequest> validator in _validators)
+        {
+            // Validate the request
+            IReadOnlyList<ValidationError> errors = await validator.ValidateAsync(request, cancellationToken);
+            // Store the validation errors
+            validationErrors.AddRange(errors);
+        }
 
         // If validation errors occurred
-        if (errors.Count != 0)
+        if (validationErrors.Count > 0)
         {
-            // Throw a validation exception
-            throw new ValidationException(errors);
+            Error error = Error.Validation("Validation.Failed", validationErrors[0].ErrorMessage, validationErrors);
+            return ResultFailureFactory<TResult>.Create(error);
         }
 
         // Continue the pipeline
-        return await next();
+        return await next(cancellationToken);
     }
 }

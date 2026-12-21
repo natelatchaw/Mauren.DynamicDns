@@ -1,5 +1,4 @@
-﻿using Mauren.DynamicDns.Application.Features.Domains;
-using Mauren.DynamicDns.Core.Entities;
+﻿using Mauren.DynamicDns.Core.Entities;
 
 namespace Mauren.DynamicDns.Application.Abstractions.Persistence;
 
@@ -9,19 +8,10 @@ namespace Mauren.DynamicDns.Application.Abstractions.Persistence;
 public interface IDomainRepository
 {
     /// <summary>
-    ///     Retrieves summary projections for all configured domains.
+    ///     Stages a new <see cref="Domain" /> for insertion on the next <see cref="IUnitOfWork.SaveChangesAsync" /> call.
     /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the query.</param>
-    /// <returns>A read-only collection of <see cref="DomainSummary" /> projections.</returns>
-    Task<IReadOnlyCollection<DomainSummary>> GetSummariesAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>
-    ///     Retrieves a summary projection for the domain with the specified identifier.
-    /// </summary>
-    /// <param name="id">The unique identifier of the domain.</param>
-    /// <param name="cancellationToken">A token used to cancel the query.</param>
-    /// <returns>The matching <see cref="DomainSummary" />, or <see langword="null" /> if no domain exists with <paramref name="id" />.</returns>
-    Task<DomainSummary?> GetSummaryAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <param name="domain">The domain entity to stage.</param>
+    void Add(Domain domain);
 
     /// <summary>
     ///     Persists a new <see cref="Domain" /> to the underlying data store.
@@ -40,7 +30,8 @@ public interface IDomainRepository
     Task<Domain?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Stages updates to an existing <see cref="Domain" /> entity to be persisted when <see cref="SaveChangesAsync" /> is called.
+    ///     Stages updates to an existing <see cref="Domain" /> entity to be persisted when
+    ///     <see cref="IUnitOfWork.SaveChangesAsync" /> is called.
     /// </summary>
     /// <param name="domain">The modified domain entity to update.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
@@ -54,12 +45,5 @@ public interface IDomainRepository
     /// <param name="id">The unique identifier of the domain to delete.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>A task that completes when the deletion has been processed.</returns>
-    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    ///     Flushes any pending tracked changes to the underlying data store.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the save operation.</param>
-    /// <returns>A task that completes when pending changes have been saved.</returns>
-    Task SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task<Boolean> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
