@@ -71,6 +71,8 @@ public static class ServiceCollectionExtensions
                 Directory.CreateDirectory(directory);
         }
 
-        await dbContext.Database.MigrateAsync(cancellationToken);
+        await dbContext.Database
+            .MigrateAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 }

@@ -3,6 +3,10 @@
     <thead>
     <tr>
         @TableHeader
+        @if (HasActions)
+        {
+            <th scope="col" class="text-nowrap" style="width: 1%;">Actions</th>
+        }
     </tr>
     </thead>
 
@@ -26,5 +30,11 @@
     /// </summary>
     [Parameter]
     public RenderFragment? TableBody { get; set; }
+
+    /// <summary>
+    ///     When <see langword="true" />, appends a shrink-wrapped <c>Actions</c> header column at the trailing edge of the table.
+    /// </summary>
+    [Parameter]
+    public Boolean HasActions { get; set; }
 
 }

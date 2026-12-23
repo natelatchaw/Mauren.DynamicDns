@@ -25,34 +25,45 @@
 
     </div>
 
-    @if (String.IsNullOrWhiteSpace(_successMessage) is false)
+    @if (!String.IsNullOrWhiteSpace(_successMessage))
     {
         <Alert Variant="success" IsDismissible="true">@_successMessage</Alert>
     }
 
-    @if (String.IsNullOrWhiteSpace(_errorMessage) is false)
+    @if (!String.IsNullOrWhiteSpace(_errorMessage))
     {
         <Alert Variant="danger" IsDismissible="true">@_errorMessage</Alert>
     }
 
     <div class="border rounded-3 overflow-auto">
-        <Table>
+        <Table HasActions="true">
             <TableHeader>
-                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Name</TableColumn>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column" class="text-nowrap"
+                             style="width: 1%;">Name
+                </TableColumn>
                 <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Zone ID</TableColumn>
-                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Actions</TableColumn>
             </TableHeader>
             <TableBody>
                 @foreach (DomainSummary entry in _entries)
                 {
                     <TableRow>
-                        <TableColumn Scope="TableColumn.ColumnScope.Row">@entry.Name</TableColumn>
-                        <TableColumn>@entry.ZoneId</TableColumn>
-                        <TableColumn>
-                            <a class="btn btn-sm btn-primary" href="@Routes.Domains.Edit(entry.Id)"
-                               role="button">Edit</a>
-                            <a class="btn btn-sm btn-danger" href="@Routes.Domains.Delete(entry.Id)" role="button">Delete</a>
-                        </TableColumn>
+                        <ChildContent>
+                            <TableColumn Scope="TableColumn.ColumnScope.Row" class="text-nowrap"
+                                         style="width: 1%;">@entry.Name</TableColumn>
+                            <TableColumn>@entry.ZoneId</TableColumn>
+                        </ChildContent>
+                        <Actions>
+                            <a class="btn btn-sm btn-primary" href="@Routes.Domains.Edit(entry.Id)" role="button">
+                                Edit
+                            </a>
+                            <a class="btn btn-sm btn-danger" href="@Routes.Domains.Delete(entry.Id)" role="button">
+                                Delete
+                            </a>
+                            <a class="btn btn-sm btn-outline-secondary" href="@Routes.Domains.Schedules(entry.Id)"
+                               role="button">
+                                Schedules
+                            </a>
+                        </Actions>
                     </TableRow>
                 }
             </TableBody>
@@ -93,8 +104,8 @@
         _errorMessage = null;
         _entries.Clear();
 
-        Result<IReadOnlyCollection<DomainSummary>> result =
-                await Dispatcher.DispatchAsync(new GetDomainSummariesQuery());
+        Result<IReadOnlyCollection<DomainSummary>> result = await Dispatcher
+            .DispatchAsync(new GetDomainSummariesQuery());
 
         if (result.Error is { } error)
         {

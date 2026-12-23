@@ -31,6 +31,9 @@ public static class IpifyInfrastructureExtensions
         // Add ipify client
         services.AddApiClient<IpifyClient, EmptyCredential, EmptyAuthenticationState>(configuration);
 
+        // Add Memory Cache
+        services.AddMemoryCache();
+
         // Add Ipify Public IP provider service
         services.AddTransient<IPublicIpProvider, IpifyPublicIpProvider>();
 

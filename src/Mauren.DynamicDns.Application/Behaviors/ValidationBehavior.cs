@@ -34,7 +34,8 @@ internal sealed class ValidationBehavior<TRequest, TResult> : IPipelineBehavior<
         if (_validators.Length == 0)
         {
             // Continue the pipeline
-            return await next(cancellationToken);
+            return await next(cancellationToken)
+                .ConfigureAwait(false);
         }
 
         List<ValidationError> validationErrors = [];
@@ -42,7 +43,9 @@ internal sealed class ValidationBehavior<TRequest, TResult> : IPipelineBehavior<
         foreach (IValidator<TRequest> validator in _validators)
         {
             // Validate the request
-            IReadOnlyList<ValidationError> errors = await validator.ValidateAsync(request, cancellationToken);
+            IReadOnlyList<ValidationError> errors = await validator
+                .ValidateAsync(request, cancellationToken)
+                .ConfigureAwait(false);
             // Store the validation errors
             validationErrors.AddRange(errors);
         }
@@ -55,6 +58,7 @@ internal sealed class ValidationBehavior<TRequest, TResult> : IPipelineBehavior<
         }
 
         // Continue the pipeline
-        return await next(cancellationToken);
+        return await next(cancellationToken)
+            .ConfigureAwait(false);
     }
 }

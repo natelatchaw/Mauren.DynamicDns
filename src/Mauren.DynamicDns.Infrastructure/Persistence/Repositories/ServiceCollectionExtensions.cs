@@ -24,6 +24,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDomainRepository, DomainRepository>();
         services.AddScoped<IDomainQueries, DomainQueries>();
 
+        // Add Schedule repository
+        services.AddScoped<IScheduleRepository, ScheduleRepository>();
+        services.AddScoped<IScheduleQueries, ScheduleQueries>();
+
         return services;
     }
 }

@@ -43,7 +43,9 @@ internal class DomainRepository : IDomainRepository
     async Task IDomainRepository.CreateAsync(Domain domain, CancellationToken cancellationToken)
     {
         DomainEntity domainEntity = new(domain.Id, domain.Name, domain.AccountId, domain.ZoneId);
-        await _dbContext.Domains.AddAsync(domainEntity, cancellationToken);
+        await _dbContext.Domains
+            .AddAsync(domainEntity, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -53,15 +55,14 @@ internal class DomainRepository : IDomainRepository
             .AsNoTracking()
             .Include(domain => domain.Account)
             .Where(domain => domain.Id == id);
-        DomainEntity? domainEntity = await query.SingleOrDefaultAsync(cancellationToken);
-        if (domainEntity is null) return null;
-
-        ProviderCredential providerCredential =
-            _credentialProtector.Unprotect(domainEntity.Account.EncryptedCredential);
-        ProviderAccount providerAccount =
-            new(domainEntity.Account.Name, providerCredential, domainEntity.Account.Id);
-        Domain domain = new(domainEntity.Name, providerAccount, domainEntity.ZoneId, domainEntity.Id);
-        return domain;
+        DomainEntity? domainEntity = await query
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return domainEntity switch
+        {
+            not null => Hydrate(domainEntity),
+            _ => null
+        };
     }
 
     /// <inheritdoc />
@@ -71,7 +72,8 @@ internal class DomainRepository : IDomainRepository
 
         Object[] keyValues = [domain.Id];
         DomainEntity? domainEntity = await _dbContext.Domains
-            .FindAsync(keyValues, cancellationToken);
+            .FindAsync(keyValues, cancellationToken)
+            .ConfigureAwait(false);
 
         if (domainEntity is null)
         {
@@ -88,7 +90,8 @@ internal class DomainRepository : IDomainRepository
     {
         Object[] keyValues = [id];
         DomainEntity? domainEntity = await _dbContext.Domains
-            .FindAsync(keyValues, cancellationToken);
+            .FindAsync(keyValues, cancellationToken)
+            .ConfigureAwait(false);
         if (domainEntity is null)
         {
             return false;
@@ -96,5 +99,33 @@ internal class DomainRepository : IDomainRepository
 
         _dbContext.Domains.Remove(domainEntity);
         return true;
+    }
+
+    async Task<IReadOnlyCollection<Domain>> IDomainRepository.GetAllWithAccountsAsync(
+        CancellationToken cancellationToken)
+    {
+        List<DomainEntity> domains = await _dbContext.Domains
+            .AsNoTracking()
+            .Include(domain => domain.Account)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return domains
+            .Select(Hydrate)
+            .ToList()
+            .AsReadOnly();
+    }
+
+    /// <summary>
+    ///     Hydrates a <see cref="Domain" /> aggregate and its decrypted <see cref="ProviderAccount" /> from a persistence entity.
+    /// </summary>
+    /// <param name="domainEntity">The persistence entity with an eagerly loaded <see cref="DomainEntity.Account" />.</param>
+    /// <returns>The hydrated <see cref="Domain" /> aggregate.</returns>
+    private Domain Hydrate(DomainEntity domainEntity)
+    {
+        ProviderCredential providerCredential =
+            _credentialProtector.Unprotect(domainEntity.Account.EncryptedCredential);
+        ProviderAccount providerAccount = new(domainEntity.Account.Name, providerCredential, domainEntity.Account.Id);
+        return new Domain(domainEntity.Name, providerAccount, domainEntity.ZoneId, domainEntity.Id);
     }
 }

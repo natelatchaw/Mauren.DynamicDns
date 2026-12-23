@@ -1,4 +1,6 @@
+using Mauren.DynamicDns.Application.Abstractions.Dns;
 using Mauren.DynamicDns.Core;
+using Mauren.DynamicDns.Core.Entities;
 using Mauren.DynamicDns.Infrastructure;
 using Mauren.DynamicDns.Infrastructure.PublicIpProviders.Ipify;
 using Microsoft.Extensions.Configuration;
@@ -14,10 +16,8 @@ public sealed class InfrastructureRegistrationTests
     {
         return new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<String, String?>
         {
+            ["ConnectionStrings:DefaultConnection"] = "DataSource=:memory:",
             ["DnsProviders:Route53:BaseAddress"] = "https://route53.amazonaws.com/2013-04-01/",
-            ["DnsProviders:Route53:ZoneId"] = "Z123",
-            ["DnsProviders:Route53:AccessKeyId"] = "AKEY",
-            ["DnsProviders:Route53:SecretAccessKey"] = "SECRET",
             ["PublicIpProviders:Ipify:BaseAddress"] = "https://api.ipify.org"
         }).Build();
     }
@@ -27,11 +27,8 @@ public sealed class InfrastructureRegistrationTests
     {
         ServiceCollection services = new();
         services.AddLogging();
-        services.AddInfrastructureServices(configuration, configure ?? (o =>
-        {
-            o.DnsProvider = DnsProvider.Route53;
-            o.PublicIpProvider = PublicIpProvider.Ipify;
-        }));
+        services.AddInfrastructureServices(configuration,
+            configure ?? (o => { o.PublicIpProvider = PublicIpProvider.Ipify; }));
         return services.BuildServiceProvider();
     }
 
@@ -41,14 +38,17 @@ public sealed class InfrastructureRegistrationTests
         using ServiceProvider provider = BuildProvider(CreateConfiguration());
 
         Assert.IsInstanceOfType<IpifyPublicIpProvider>(provider.GetRequiredService<IPublicIpProvider>());
-        Assert.IsNotNull(provider.GetRequiredService<IDnsProvider>());
+        IDnsProviderFactory factory = provider.GetRequiredService<IDnsProviderFactory>();
+        Assert.IsNotNull(factory.GetProvider(ProviderType.Route53));
     }
 
     [TestMethod]
-    public void AddDynamicDnsInfrastructure_UnknownDnsProvider_Throws()
+    public void DnsProviderFactory_UnknownDnsProvider_Throws()
     {
-        Assert.ThrowsExactly<InvalidOperationException>(() => BuildProvider(CreateConfiguration(),
-            o => o.DnsProvider = (DnsProvider)99));
+        using ServiceProvider provider = BuildProvider(CreateConfiguration());
+        IDnsProviderFactory factory = provider.GetRequiredService<IDnsProviderFactory>();
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => factory.GetProvider((ProviderType)99));
     }
 
     [TestMethod]

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Mauren.DynamicDns.Core;
+using Mauren.DynamicDns.Core.Entities;
 using Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -19,13 +21,16 @@ public sealed class Route53DnsProviderTests
                                            </ChangeResourceRecordSetsResponse>
                                            """;
 
-    private static Route53DnsProvider CreateProvider(StubHandler handler, Int32 ttl = 300)
+    private static IDnsProvider CreateProvider(StubHandler handler, Int32 ttl = 300)
     {
         HttpClient httpClient = new(handler) { BaseAddress = new Uri("https://route53.amazonaws.com/2013-04-01/") };
         Route53Client client = new(httpClient, NullLogger<Route53Client>.Instance);
-        IOptions<Route53Options> options = Options.Create(new Route53Options { ZoneId = ZoneId, Ttl = ttl });
+        IOptions<Route53Options> options = Options.Create(new Route53Options { Ttl = ttl });
         return new Route53DnsProvider(NullLogger<Route53DnsProvider>.Instance, client, options);
     }
+
+    private static DnsRecordContext CreateContext(String recordName) =>
+        new(recordName, ZoneId, new Route53Credential("AKIA_TEST", "SECRET_TEST"));
 
     private static String ListResponse(params (String Name, String Type, String Value)[] records)
     {
@@ -41,7 +46,7 @@ public sealed class Route53DnsProviderTests
     {
         StubHandler handler = new(ListResponse(("home.example.com.", "A", "203.0.113.10")));
 
-        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync("home.example.com");
+        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync(CreateContext("home.example.com"));
 
         Assert.AreEqual(IPAddress.Parse("203.0.113.10"), ip);
     }
@@ -51,7 +56,7 @@ public sealed class Route53DnsProviderTests
     {
         StubHandler handler = new(ListResponse(("home.example.com.", "A", "203.0.113.10")));
 
-        await CreateProvider(handler).GetCurrentRecordIpAsync("home.example.com");
+        await CreateProvider(handler).GetCurrentRecordIpAsync(CreateContext("home.example.com"));
 
         Assert.AreEqual(HttpMethod.Get, handler.Request!.Method);
         Assert.AreEqual($"/2013-04-01/hostedzone/{ZoneId}/rrset", handler.Request.RequestUri!.AbsolutePath);
@@ -66,7 +71,7 @@ public sealed class Route53DnsProviderTests
         // Route 53 lists from the requested name onward, so the first hit may be a different record.
         StubHandler handler = new(ListResponse(("other.example.com.", "A", "198.51.100.1")));
 
-        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync("home.example.com");
+        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync(CreateContext("home.example.com"));
 
         Assert.IsNull(ip);
     }
@@ -77,7 +82,7 @@ public sealed class Route53DnsProviderTests
         StubHandler handler = new(ListResponse(("home.example.com.", "AAAA", "2001:db8::1")));
 
         IPAddress? ip = await CreateProvider(handler)
-            .GetCurrentRecordIpAsync("home.example.com", AddressFamily.InterNetwork);
+            .GetCurrentRecordIpAsync(CreateContext("home.example.com"), AddressFamily.InterNetwork);
 
         Assert.IsNull(ip);
     }
@@ -88,7 +93,7 @@ public sealed class Route53DnsProviderTests
         StubHandler handler = new(ListResponse(("home.example.com.", "A", "203.0.113.10")));
 
         IPAddress? ip = await CreateProvider(handler)
-            .GetCurrentRecordIpAsync("home.example.com", AddressFamily.InterNetworkV6);
+            .GetCurrentRecordIpAsync(CreateContext("home.example.com"), AddressFamily.InterNetworkV6);
 
         Assert.IsNull(ip);
         StringAssert.Contains(handler.Request!.RequestUri!.Query, "type=AAAA");
@@ -100,7 +105,7 @@ public sealed class Route53DnsProviderTests
         StubHandler handler = new(ListResponse(("home.example.com.", "AAAA", "2001:db8::1")));
 
         IPAddress? ip = await CreateProvider(handler)
-            .GetCurrentRecordIpAsync("home.example.com", AddressFamily.InterNetworkV6);
+            .GetCurrentRecordIpAsync(CreateContext("home.example.com"), AddressFamily.InterNetworkV6);
 
         Assert.AreEqual(IPAddress.Parse("2001:db8::1"), ip);
     }
@@ -110,7 +115,7 @@ public sealed class Route53DnsProviderTests
     {
         StubHandler handler = new(ListResponse(("home.example.com.", "AAAA", "2001:db8::1")));
 
-        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync("home.example.com");
+        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync(CreateContext("home.example.com"));
 
         Assert.AreEqual(IPAddress.Parse("2001:db8::1"), ip);
         Assert.AreEqual(2, handler.RequestCount);
@@ -121,7 +126,7 @@ public sealed class Route53DnsProviderTests
     {
         StubHandler handler = new(ListResponse());
 
-        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync("home.example.com");
+        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync(CreateContext("home.example.com"));
 
         Assert.IsNull(ip);
     }
@@ -131,7 +136,7 @@ public sealed class Route53DnsProviderTests
     {
         StubHandler handler = new(ListResponse());
 
-        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync("home.example.com");
+        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync(CreateContext("home.example.com"));
 
         Assert.IsNull(ip);
     }
@@ -141,7 +146,7 @@ public sealed class Route53DnsProviderTests
     {
         StubHandler handler = new(ListResponse(("Home.Example.com.", "A", "203.0.113.10")));
 
-        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync("home.example.com.");
+        IPAddress? ip = await CreateProvider(handler).GetCurrentRecordIpAsync(CreateContext("home.example.com."));
 
         Assert.AreEqual(IPAddress.Parse("203.0.113.10"), ip);
     }
@@ -153,7 +158,8 @@ public sealed class Route53DnsProviderTests
     {
         StubHandler handler = new(ChangeResponse);
 
-        await CreateProvider(handler, 120).UpdateRecordIpAsync("home.example.com", IPAddress.Parse(address));
+        await CreateProvider(handler, 120)
+            .UpdateRecordIpAsync(CreateContext("home.example.com"), IPAddress.Parse(address));
 
         Assert.AreEqual(HttpMethod.Post, handler.Request!.Method);
         Assert.AreEqual($"/2013-04-01/hostedzone/{ZoneId}/rrset", handler.Request.RequestUri!.AbsolutePath);

@@ -52,15 +52,18 @@ internal sealed class UpdateProviderAccountCommandHandler : ICommandHandler<Upda
     async Task<Result> ICommandHandler<UpdateProviderAccountCommand>.HandleAsync(UpdateProviderAccountCommand command,
         CancellationToken cancellationToken)
     {
-        ProviderAccount? account = await _accountRepository.GetByIdAsync(command.Id, cancellationToken);
+        ProviderAccount? account = await _accountRepository
+            .GetByIdAsync(command.Id, cancellationToken)
+            .ConfigureAwait(false);
         if (account is null)
         {
             Error error = Error.NotFound("ProviderAccount.NotFound", $"Provider account '{command.Id}' was not found");
             return Result.Failure(error);
         }
 
-        Boolean isNameTaken =
-            await _accountQueries.ExistsByNameAsync(command.Name, excludeId: command.Id, cancellationToken);
+        Boolean isNameTaken = await _accountQueries
+            .ExistsByNameAsync(command.Name, excludeId: command.Id, cancellationToken)
+            .ConfigureAwait(false);
         if (isNameTaken)
         {
             Error error = Error.Conflict("ProviderAccount.DuplicateName",
@@ -74,8 +77,12 @@ internal sealed class UpdateProviderAccountCommandHandler : ICommandHandler<Upda
             account.RotateCredential(command.ProviderCredential);
         }
 
-        await _accountRepository.UpdateAsync(account, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _accountRepository
+            .UpdateAsync(account, cancellationToken)
+            .ConfigureAwait(false);
+        await _unitOfWork
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
         return Result.Success();
     }
 }

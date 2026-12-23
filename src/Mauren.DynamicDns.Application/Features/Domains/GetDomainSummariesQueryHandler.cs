@@ -27,7 +27,9 @@ internal sealed class
     public async Task<Result<IReadOnlyCollection<DomainSummary>>> HandleAsync(
         GetDomainSummariesQuery query, CancellationToken cancellationToken = default)
     {
-        IReadOnlyCollection<DomainSummary> results = await _domainQueries.GetSummariesAsync(cancellationToken);
+        IReadOnlyCollection<DomainSummary> results = await _domainQueries
+            .GetSummariesAsync(cancellationToken)
+            .ConfigureAwait(false);
         return Result.Success(results);
     }
 }

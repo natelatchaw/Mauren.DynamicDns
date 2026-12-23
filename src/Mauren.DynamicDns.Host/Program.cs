@@ -1,3 +1,6 @@
+using Mauren.DynamicDns.Application.Abstractions.Persistence;
+using Mauren.DynamicDns.Application.Abstractions.Scheduling;
+using Mauren.DynamicDns.Application.Features.Schedules;
 using Mauren.DynamicDns.Core.Compliance;
 using Mauren.DynamicDns.Host.Components;
 using Mauren.DynamicDns.Host.Jobs;
@@ -7,7 +10,6 @@ using Mauren.DynamicDns.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Compliance.Classification;
 using Microsoft.Extensions.Compliance.Redaction;
-using Microsoft.Extensions.Options;
 using Quartz;
 
 namespace Mauren.DynamicDns.Host;
@@ -38,6 +40,7 @@ public static class Program
         application.Configure(application.Environment);
 
         await application.Services.InitializePersistenceAsync();
+        await application.Services.InitializeSchedulesAsync();
 
         await application.RunAsync();
     }
@@ -80,11 +83,11 @@ public static class ProgramExtensions
         services.AddApplicationServices();
 
         // Add infrastructure services
-        services.AddInfrastructureServices(configuration, options =>
-        {
-            options.DnsProvider = DnsProvider.Route53;
-            options.PublicIpProvider = PublicIpProvider.Ipify;
-        });
+        services.AddInfrastructureServices(configuration,
+            options => { options.PublicIpProvider = PublicIpProvider.Ipify; });
+
+        // Add Domain Sync Scheduler
+        services.AddSingleton<IDomainSyncScheduler, QuartzDomainSyncScheduler>();
 
         // Add Dynamic DNS configuration options
         services.AddOptions<DynamicDnsOptions>()
@@ -93,27 +96,34 @@ public static class ProgramExtensions
             .ValidateOnStart();
 
         // Add Quartz
-        services.AddQuartz(configuration, builder =>
-        {
-            if (!configuration.GetValue<Boolean>("DynamicDns:EnableBackgroundSync")) return;
-
-            builder.ScheduleJob(
-                (provider, trigger) =>
-                {
-                    DynamicDnsOptions options = provider.GetRequiredService<IOptions<DynamicDnsOptions>>().Value;
-                    trigger
-                        .WithIdentity("UpdateDnsRecord", "Core")
-                        .WithCronSchedule(options.Schedule);
-                },
-                (IServiceProvider provider, IJobConfigurator<UpdateDnsRecordJob> job) =>
-                {
-                    job
-                        .WithIdentity("UpdateDnsRecord", "Core")
-                        .DisallowConcurrentExecution();
-                });
-        });
+        services.AddQuartz(configuration);
         // Add Quartz hosted service
         services.AddQuartzHostedService(options => { options.WaitForJobsToComplete = true; });
+    }
+
+    /// <summary>
+    ///     Loads all persisted domain sync schedules and registers their Quartz jobs and triggers.
+    /// </summary>
+    /// <param name="serviceProvider">The root service provider used to create an initialization scope.</param>
+    /// <param name="cancellationToken">A token used to cancel schedule initialization.</param>
+    /// <returns>A task that completes when all persisted schedules have been registered.</returns>
+    public static async Task InitializeSchedulesAsync(this IServiceProvider serviceProvider,
+        CancellationToken cancellationToken = default)
+    {
+        await using AsyncServiceScope scope = serviceProvider.CreateAsyncScope();
+        IScheduleQueries scheduleQueries = scope.ServiceProvider.GetRequiredService<IScheduleQueries>();
+        IDomainSyncScheduler scheduler = scope.ServiceProvider.GetRequiredService<IDomainSyncScheduler>();
+
+        IReadOnlyCollection<ScheduleSummary> schedules = await scheduleQueries
+            .GetAllSummariesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (ScheduleSummary schedule in schedules)
+        {
+            await scheduler
+                .ScheduleAsync(schedule.Id, schedule.DomainId, schedule.CronExpression, cancellationToken)
+                .ConfigureAwait(false);
+        }
     }
 
     /// <summary>

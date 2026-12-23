@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Mauren.DynamicDns.Core.Entities;
 using Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -19,8 +20,6 @@ public sealed class AwsSigV4HandlerTests
     {
         return new AwsSigV4Options
         {
-            AccessKeyId = AccessKeyId,
-            SecretAccessKey = SecretAccessKey,
             SessionToken = sessionToken,
             Region = "us-east-1",
             Service = "route53"
@@ -30,6 +29,7 @@ public sealed class AwsSigV4HandlerTests
     private static async Task<HttpRequestMessage> SendAsync(HttpRequestMessage request, AwsSigV4Options options,
         TimeProvider? timeProvider = null)
     {
+        request.Options.Set(AwsSigV4Handler.CredentialOptionKey, new Route53Credential(AccessKeyId, SecretAccessKey));
         CapturingHandler inner = new();
         AwsSigV4Handler handler = new(NullLogger<AwsSigV4Handler>.Instance,
                 new StaticOptionsMonitor<AwsSigV4Options>(options),

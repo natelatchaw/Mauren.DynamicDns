@@ -57,7 +57,10 @@ internal sealed class CreateDomainCommandHandler : ICommandHandler<CreateDomainC
     public async Task<Result<Guid>> HandleAsync(CreateDomainCommand command,
         CancellationToken cancellationToken = default)
     {
-        if (!await _accountQueries.ExistsAsync(command.AccountId, cancellationToken))
+        Boolean accountExists = await _accountQueries
+            .ExistsAsync(command.AccountId, cancellationToken)
+            .ConfigureAwait(false);
+        if (!accountExists)
         {
             Error error = Error.NotFound("ProviderAccount.NotFound",
                 $"Provider account '{command.AccountId}' was not found");
@@ -65,7 +68,10 @@ internal sealed class CreateDomainCommandHandler : ICommandHandler<CreateDomainC
         }
 
         Domain domain = new(command.Name, command.AccountId, command.ZoneId);
-        if (await _domainQueries.ExistsByNameAsync(domain.Name, cancellationToken: cancellationToken))
+        Boolean duplicateExists = await _domainQueries
+            .ExistsByNameAsync(domain.Name, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (duplicateExists)
         {
             Error error = Error.Conflict("Domain.DuplicateName",
                 $"A domain named '{domain.Name}' already exists");
@@ -73,7 +79,9 @@ internal sealed class CreateDomainCommandHandler : ICommandHandler<CreateDomainC
         }
 
         _domainRepository.Add(domain);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _unitOfWork
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
         return Result.Success(domain.Id);
     }
 }

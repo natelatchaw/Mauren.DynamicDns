@@ -27,8 +27,9 @@ internal sealed class GetProviderAccountSummariesQueryHandler : IQueryHandler<Ge
     public async Task<Result<IReadOnlyCollection<ProviderAccountSummary>>>
         HandleAsync(GetProviderAccountSummariesQuery query, CancellationToken cancellationToken = default)
     {
-        IReadOnlyCollection<ProviderAccountSummary>
-            results = await _accountQueries.GetSummariesAsync(cancellationToken);
+        IReadOnlyCollection<ProviderAccountSummary> results = await _accountQueries
+            .GetSummariesAsync(cancellationToken)
+            .ConfigureAwait(false);
         return Result.Success(results);
     }
 }

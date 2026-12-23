@@ -46,4 +46,12 @@ public interface IDomainRepository
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>A task that completes when the deletion has been processed.</returns>
     Task<Boolean> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Retrieves all configured <see cref="Domain" /> aggregates along with their managing
+    ///     <see cref="ProviderAccount" /> and decrypted credentials.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the query.</param>
+    /// <returns>A read-only collection of <see cref="Domain" /> aggregates with hydrated accounts.</returns>
+    Task<IReadOnlyCollection<Domain>> GetAllWithAccountsAsync(CancellationToken cancellationToken = default);
 }

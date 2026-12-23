@@ -1,23 +1,46 @@
 ﻿<li class="nav-item">
 
-    <NavLink class="nav-link d-flex align-items-center gap-2" href="@Href" title="@Title" Match="Match">
+    @if (IsDisabled)
+    {
+        <span class="@LinkClass" title="@Title" aria-disabled="true">
 
-        @if (String.IsNullOrWhiteSpace(Icon) is false)
-        {
-            <i class="bi bi-@Icon" aria-hidden="true"></i>
-        }
+            @if (String.IsNullOrWhiteSpace(Icon) is false)
+            {
+                <i class="bi bi-@Icon" aria-hidden="true"></i>
+            }
 
-        <span>
-            
-            @ChildContent
-            
+            <span>
+                @ChildContent
+            </span>
+
         </span>
+    }
+    else
+    {
+        <NavLink class="@LinkClass" href="@Href" title="@Title" Match="Match">
 
-    </NavLink>
+            @if (String.IsNullOrWhiteSpace(Icon) is false)
+            {
+                <i class="bi bi-@Icon" aria-hidden="true"></i>
+            }
+
+            <span>
+                @ChildContent
+            </span>
+
+        </NavLink>
+    }
 
 </li>
 
 @code {
+
+    /// <summary>
+    ///     Gets the CSS classes applied to the navigation link, including <c>disabled</c> when <see cref="IsDisabled" /> is <see langword="true" />.
+    /// </summary>
+    private String LinkClass => IsDisabled
+            ? "nav-link d-flex align-items-center gap-2 disabled"
+            : "nav-link d-flex align-items-center gap-2";
 
     /// <summary>
     ///     The target URL navigated to when this sidebar link is clicked.
@@ -43,6 +66,12 @@
     /// </summary>
     [Parameter]
     public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
+
+    /// <summary>
+    ///     When <see langword="true" />, renders the link in a disabled state and prevents navigation.
+    /// </summary>
+    [Parameter]
+    public Boolean IsDisabled { get; set; }
 
     /// <summary>
     ///     The visible label content rendered inside the link.

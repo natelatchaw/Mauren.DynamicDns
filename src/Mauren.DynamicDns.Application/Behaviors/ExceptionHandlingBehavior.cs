@@ -31,7 +31,8 @@ internal sealed class ExceptionHandlingBehavior<TRequest, TResult> : IPipelineBe
     {
         try
         {
-            return await next(cancellationToken);
+            return await next(cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

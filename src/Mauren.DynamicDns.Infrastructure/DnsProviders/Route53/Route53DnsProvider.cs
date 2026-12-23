@@ -2,6 +2,7 @@
 using System.Net.Sockets;
 using Mauren.Api.Client;
 using Mauren.DynamicDns.Core;
+using Mauren.DynamicDns.Core.Entities;
 using Mauren.DynamicDns.Infrastructure.DnsProviders.Route53.Endpoints;
 using Mauren.DynamicDns.Infrastructure.DnsProviders.Route53.Models;
 using Microsoft.Extensions.Logging;
@@ -48,18 +49,22 @@ public class Route53DnsProvider : IDnsProvider
     ///     <paramref name="addressFamily" /> is neither <see cref="AddressFamily.InterNetwork" />,
     ///     <see cref="AddressFamily.InterNetworkV6" />, nor <see langword="null" />.
     /// </exception>
-    public async Task<IPAddress?> GetCurrentRecordIpAsync(String recordName, AddressFamily? addressFamily = null,
-        CancellationToken cancellationToken = default)
+    async Task<IPAddress?> IDnsProvider.GetCurrentRecordIpAsync(DnsRecordContext context, AddressFamily? addressFamily,
+        CancellationToken cancellationToken)
     {
         switch (addressFamily)
         {
             case AddressFamily.InterNetwork:
-                return await GetRecordIpAsync(recordName, "A", cancellationToken);
+                return await GetRecordIpAsync(context, "A", cancellationToken)
+                    .ConfigureAwait(false);
             case AddressFamily.InterNetworkV6:
-                return await GetRecordIpAsync(recordName, "AAAA", cancellationToken);
+                return await GetRecordIpAsync(context, "AAAA", cancellationToken)
+                    .ConfigureAwait(false);
             case null:
-                return await GetRecordIpAsync(recordName, "A", cancellationToken)
-                       ?? await GetRecordIpAsync(recordName, "AAAA", cancellationToken);
+                return await GetRecordIpAsync(context, "A", cancellationToken)
+                           .ConfigureAwait(false)
+                       ?? await GetRecordIpAsync(context, "AAAA", cancellationToken)
+                           .ConfigureAwait(false);
             default:
                 throw new NotSupportedException($"{addressFamily} is not supported");
         }
@@ -67,44 +72,77 @@ public class Route53DnsProvider : IDnsProvider
 
     /// <inheritdoc />
     /// <exception cref="NotSupportedException"><paramref name="value" /> is neither IPv4 nor IPv6.</exception>
-    public async Task UpdateRecordIpAsync(String recordName, IPAddress value,
-        CancellationToken cancellationToken = default)
+    async Task IDnsProvider.UpdateRecordIpAsync(DnsRecordContext context, IPAddress value,
+        CancellationToken cancellationToken)
     {
-        String zoneId = _options.Value.ZoneId;
-        IEndpoint endpoint = new Route53Endpoint().HostedZone(zoneId).RecordSets();
-        ChangeResourceRecordSetsRequest request = CreateUpdateRequest(recordName, value);
-        ChangeResourceRecordSetsResponse? response =
-            await _client.SendAsync<ChangeResourceRecordSetsRequest, ChangeResourceRecordSetsResponse>(HttpMethod.Post,
-                endpoint, request, cancellationToken: cancellationToken);
+        if (context.Credential is not Route53Credential credential)
+        {
+            throw new ArgumentException("Expected Route 53 credentials.", nameof(context));
+        }
+
+        if (context.ZoneId is not { } zoneId)
+        {
+            throw new ArgumentException("ZoneId is required for Route 53.", nameof(context));
+        }
+
+        IEndpoint endpoint = new Route53Endpoint()
+            .HostedZone(zoneId)
+            .RecordSets();
+        ChangeResourceRecordSetsRequest request = CreateUpdateRequest(context, value);
+        ChangeResourceRecordSetsResponse? response = await _client
+            .SendAsync<ChangeResourceRecordSetsRequest, ChangeResourceRecordSetsResponse>(
+                method: HttpMethod.Post,
+                endpoint: endpoint,
+                content: request,
+                configureOptions: requestOptions => requestOptions.Set(AwsSigV4Handler.CredentialOptionKey, credential),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.Log(LogLevel.Information, "Route 53 change {ChangeId} for {Record} is {Status}",
-                response?.ChangeInfo.Id, recordName, response?.ChangeInfo.Status);
+                response?.ChangeInfo.Id, context.RecordName, response?.ChangeInfo.Status);
     }
 
     /// <summary>
-    ///     Reads the first value of the record set matching <paramref name="recordName" /> and <paramref name="recordType" />.
+    ///     Reads the first value of the record set matching <paramref name="context" /> and <paramref name="recordType" />.
     /// </summary>
-    /// <param name="recordName">The DNS record name to look up.</param>
+    /// <param name="context">The target DNS record, zone identifier, and Route 53 credentials.</param>
     /// <param name="recordType">The DNS record type to query (for example <c>A</c> or <c>AAAA</c>).</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The record's address, or <see langword="null" /> when no such record set (or value) exists.</returns>
-    private async Task<IPAddress?> GetRecordIpAsync(String recordName, String recordType,
+    private async Task<IPAddress?> GetRecordIpAsync(DnsRecordContext context, String recordType,
         CancellationToken cancellationToken)
     {
-        // Get the zone ID from configuration options
-        String zoneId = _options.Value.ZoneId;
+        if (context.Credential is not Route53Credential credential)
+        {
+            throw new ArgumentException(nameof(context.Credential));
+        }
+
+        if (context.ZoneId is not { } zoneId)
+        {
+            throw new ArgumentException(nameof(context.ZoneId));
+        }
+
         // Define the remote endpoint
-        IEndpoint endpoint = new Route53Endpoint().HostedZone(zoneId).RecordSets().Name(recordName).Type(recordType)
+        IEndpoint endpoint = new Route53Endpoint()
+            .HostedZone(zoneId)
+            .RecordSets()
+            .Name(context.RecordName)
+            .Type(recordType)
             .MaxItems(1);
         // Send HTTP request to endpoint
         ListResourceRecordSetsResponse? response = await _client
-            .SendAsync<ListResourceRecordSetsResponse>(HttpMethod.Get, endpoint, cancellationToken: cancellationToken);
+            .SendAsync<ListResourceRecordSetsResponse>(
+                method: HttpMethod.Get,
+                endpoint: endpoint,
+                configureOptions: requestOptions => requestOptions.Set(AwsSigV4Handler.CredentialOptionKey, credential),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
         // Route 53 lists from the requested name/type onward, so filter to an exact match
         IEnumerable<ResourceRecordSet>? matchingRecordSets = response?.ResourceRecordSets
             .Where(recordSet => recordSet.Type == recordType)
             .Where(recordSet => recordSet.Name.TrimEnd('.')
-                .Equals(recordName.TrimEnd('.'), StringComparison.OrdinalIgnoreCase));
+                .Equals(context.RecordName.TrimEnd('.'), StringComparison.OrdinalIgnoreCase));
         // Get the first matching record set
         ResourceRecordSet? matchingRecordSet = matchingRecordSets?.FirstOrDefault();
         // Conditionally return an IPAddress depending on the state of the matching record set
@@ -122,11 +160,11 @@ public class Route53DnsProvider : IDnsProvider
     /// <summary>
     ///     Builds an UPSERT change batch for a single record, using <c>A</c> for IPv4 and <c>AAAA</c> for IPv6.
     /// </summary>
-    /// <param name="recordName">The DNS record name to upsert.</param>
+    /// <param name="context">The target DNS record, zone identifier, and Route 53 credentials.</param>
     /// <param name="address">The IPv4 or IPv6 address to write to the record.</param>
     /// <returns>A <see cref="ChangeResourceRecordSetsRequest" /> configured with a single <c>UPSERT</c> change.</returns>
     /// <exception cref="NotSupportedException"><paramref name="address" /> is neither IPv4 nor IPv6.</exception>
-    private ChangeResourceRecordSetsRequest CreateUpdateRequest(String recordName, IPAddress address)
+    private ChangeResourceRecordSetsRequest CreateUpdateRequest(DnsRecordContext context, IPAddress address)
     {
         return new ChangeResourceRecordSetsRequest
         {
@@ -139,7 +177,7 @@ public class Route53DnsProvider : IDnsProvider
                         Action = "UPSERT",
                         ResourceRecordSet = new ResourceRecordSet
                         {
-                            Name = recordName,
+                            Name = context.RecordName,
                             Type = address.AddressFamily switch
                             {
                                 AddressFamily.InterNetwork => "A",

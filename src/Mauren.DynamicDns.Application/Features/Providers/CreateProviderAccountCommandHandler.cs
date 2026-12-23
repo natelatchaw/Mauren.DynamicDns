@@ -48,7 +48,10 @@ internal sealed class CreateProviderAccountCommandHandler : ICommandHandler<Crea
     public async Task<Result<Guid>> HandleAsync(
         CreateProviderAccountCommand command, CancellationToken cancellationToken = default)
     {
-        if (await _accountQueries.ExistsByNameAsync(command.Name, Guid.Empty, cancellationToken))
+        Boolean duplicateExists = await _accountQueries
+            .ExistsByNameAsync(command.Name, Guid.Empty, cancellationToken)
+            .ConfigureAwait(false);
+        if (duplicateExists)
         {
             Error error = Error.Conflict("ProviderAccount.DuplicateName",
                 $"A provider account named '{command.Name}' already exists");
@@ -57,7 +60,9 @@ internal sealed class CreateProviderAccountCommandHandler : ICommandHandler<Crea
 
         ProviderAccount account = new(command.Name, command.ProviderCredential);
         _accountRepository.Add(account);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _unitOfWork
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         return Result.Success(account.Id);
     }

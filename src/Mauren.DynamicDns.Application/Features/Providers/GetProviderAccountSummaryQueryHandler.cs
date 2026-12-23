@@ -29,7 +29,9 @@ internal sealed class
         HandleAsync(
             GetProviderAccountSummaryQuery query, CancellationToken cancellationToken = default)
     {
-        ProviderAccountSummary? result = await _accountQueries.GetSummaryAsync(query.Id, cancellationToken);
+        ProviderAccountSummary? result = await _accountQueries
+            .GetSummaryAsync(query.Id, cancellationToken)
+            .ConfigureAwait(false);
         if (result is null)
         {
             Error error = Error.NotFound("Provider.NotFound", $"Provider '{query.Id}' was not found'");

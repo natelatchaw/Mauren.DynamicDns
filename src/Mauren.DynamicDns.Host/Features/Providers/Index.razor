@@ -49,25 +49,28 @@
     }
 
     <div class="border rounded-3 overflow-auto">
-        <Table>
+        <Table HasActions="true">
             <TableHeader>
-                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Name</TableColumn>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column" class="text-nowrap"
+                             style="width: 1%;">Name
+                </TableColumn>
                 <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Provider</TableColumn>
-                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Actions</TableColumn>
             </TableHeader>
             <TableBody>
                 @foreach (ProviderAccountSummary entry in _entries)
                 {
                     <TableRow>
-                        <TableColumn Scope="TableColumn.ColumnScope.Row">@entry.Name</TableColumn>
-                        <TableColumn>@entry.ProviderType</TableColumn>
-                        <TableColumn>
-                            <div class="d-flex flex-row gap-2">
-                                <a class="btn btn-sm btn-primary" href="@Routes.Providers.Edit(entry.Id)" role="button">Edit</a>
-                                <a class="btn btn-sm btn-danger" href="@Routes.Providers.Delete(entry.Id)"
-                                   role="button">Delete</a>
-                            </div>
-                        </TableColumn>
+                        <ChildContent>
+                            <TableColumn Scope="TableColumn.ColumnScope.Row" class="text-nowrap"
+                                         style="width: 1%;">@entry.Name</TableColumn>
+                            <TableColumn>@entry.ProviderType</TableColumn>
+                        </ChildContent>
+                        <Actions>
+                            <a class="btn btn-sm btn-primary" href="@Routes.Providers.Edit(entry.Id)"
+                               role="button">Edit</a>
+                            <a class="btn btn-sm btn-danger" href="@Routes.Providers.Delete(entry.Id)"
+                               role="button">Delete</a>
+                        </Actions>
                     </TableRow>
                 }
             </TableBody>

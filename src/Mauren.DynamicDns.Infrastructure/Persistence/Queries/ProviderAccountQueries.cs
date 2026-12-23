@@ -32,7 +32,9 @@ internal sealed class ProviderAccountQueries : IProviderAccountQueries
             .OrderBy(providerAccount => providerAccount.Name)
             .Select(providerAccount =>
                 new ProviderAccountSummary(providerAccount.Id, providerAccount.Name, providerAccount.ProviderType));
-        return await query.ToListAsync(cancellationToken);
+        return await query
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -44,7 +46,9 @@ internal sealed class ProviderAccountQueries : IProviderAccountQueries
             .Where(providerAccount => providerAccount.Id == id)
             .Select(providerAccount =>
                 new ProviderAccountSummary(providerAccount.Id, providerAccount.Name, providerAccount.ProviderType));
-        return await query.SingleOrDefaultAsync(cancellationToken);
+        return await query
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -54,7 +58,8 @@ internal sealed class ProviderAccountQueries : IProviderAccountQueries
         return await _dbContext.ProviderAccounts
             .Where(providerAccount => providerAccount.Name == name)
             .Where(providerAccount => providerAccount.Id != excludeId)
-            .AnyAsync(cancellationToken);
+            .AnyAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -62,7 +67,8 @@ internal sealed class ProviderAccountQueries : IProviderAccountQueries
     {
         return await _dbContext.Domains
             .Where(domain => domain.AccountId == accountId)
-            .AnyAsync(cancellationToken);
+            .AnyAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -70,6 +76,7 @@ internal sealed class ProviderAccountQueries : IProviderAccountQueries
     {
         return await _dbContext.ProviderAccounts
             .Where(providerAccount => providerAccount.Id == accountId)
-            .AnyAsync(cancellationToken);
+            .AnyAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 }

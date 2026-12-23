@@ -99,6 +99,11 @@ public static class Routes
         public const String DeleteTemplate = $"{Root}/{{Id:guid}}/delete";
 
         /// <summary>
+        ///     The route template for managing schedules for a synchronized domain (<c>/domains/{Id:guid}/schedules</c>).
+        /// </summary>
+        public const String SchedulesTemplate = $"{Root}/{{Id:guid}}/schedules";
+
+        /// <summary>
         ///     Builds the URL for creating a new synchronized domain.
         /// </summary>
         /// <returns>The route URL for the domain creation page.</returns>
@@ -117,6 +122,13 @@ public static class Routes
         /// <param name="id">The unique identifier of the domain to delete.</param>
         /// <returns>The route URL for the domain deletion page.</returns>
         public static String Delete(Guid id) => $"{Root}/{id}/delete";
+
+        /// <summary>
+        ///     Builds the URL for managing schedules of the synchronized domain with the specified <paramref name="id" />.
+        /// </summary>
+        /// <param name="id">The unique identifier of the domain whose schedules are being managed.</param>
+        /// <returns>The route URL for the domain schedules page.</returns>
+        public static String Schedules(Guid id) => $"{Root}/{id}/schedules";
     }
 
     /// <summary>
@@ -128,5 +140,16 @@ public static class Routes
         ///     The root route for application settings (<c>/settings</c>).
         /// </summary>
         public const String Root = $"{Routes.Root}/settings";
+    }
+
+    /// <summary>
+    ///     Routes for the application about page.
+    /// </summary>
+    public static class About
+    {
+        /// <summary>
+        ///     The root route for the application about page (<c>/about</c>).
+        /// </summary>
+        public const String Root = $"{Routes.Root}/about";
     }
 }

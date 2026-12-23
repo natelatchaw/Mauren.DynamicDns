@@ -26,7 +26,9 @@ internal sealed class GetDomainSummaryQueryHandler : IQueryHandler<GetDomainSumm
     public async Task<Result<DomainSummary>> HandleAsync(
         GetDomainSummaryQuery query, CancellationToken cancellationToken = default)
     {
-        DomainSummary? result = await _domainQueries.GetSummaryAsync(query.Id, cancellationToken);
+        DomainSummary? result = await _domainQueries
+            .GetSummaryAsync(query.Id, cancellationToken)
+            .ConfigureAwait(false);
         if (result is null)
         {
             Error error = Error.NotFound("Domain.NotFound", $"Domain '{query.Id}' was not found");

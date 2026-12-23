@@ -1,10 +1,10 @@
 ﻿@if (IsHeader)
 {
-    <th scope="@ScopeValue">@ChildContent</th>
+    <th scope="@ScopeValue" @attributes="AdditionalAttributes">@ChildContent</th>
 }
 else
 {
-    <td>@ChildContent</td>
+    <td @attributes="AdditionalAttributes">@ChildContent</td>
 }
 
 @code {
@@ -36,6 +36,12 @@ else
     /// </summary>
     [Parameter]
     public ColumnScope? Scope { get; set; }
+
+    /// <summary>
+    ///     Additional HTML attributes (such as <c>class</c> or <c>style</c>) splatted onto the rendered cell element.
+    /// </summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<String, Object>? AdditionalAttributes { get; set; }
 
     /// <summary>
     ///     Specifies whether a header cell applies to a column or a row.

@@ -49,7 +49,9 @@ internal class ProviderAccountRepository : IProviderAccountRepository
         String encryptedCredential = _credentialProtector.Protect(providerAccount.Credential);
         ProviderAccountEntity accountEntity =
             new(providerAccount.Id, providerAccount.Name, providerAccount.ProviderType, encryptedCredential);
-        await _dbContext.ProviderAccounts.AddAsync(accountEntity, cancellationToken);
+        await _dbContext.ProviderAccounts
+            .AddAsync(accountEntity, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -58,7 +60,9 @@ internal class ProviderAccountRepository : IProviderAccountRepository
         IQueryable<ProviderAccountEntity> query = _dbContext.ProviderAccounts
             .AsNoTracking()
             .Where(providerAccount => providerAccount.Id == id);
-        ProviderAccountEntity? providerAccountEntity = await query.SingleOrDefaultAsync(cancellationToken);
+        ProviderAccountEntity? providerAccountEntity = await query
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
         if (providerAccountEntity is null)
         {
             return null;
@@ -75,7 +79,8 @@ internal class ProviderAccountRepository : IProviderAccountRepository
     {
         Object[] keyValues = [providerAccount.Id];
         ProviderAccountEntity? providerAccountEntity = await _dbContext.ProviderAccounts
-            .FindAsync(keyValues, cancellationToken);
+            .FindAsync(keyValues, cancellationToken)
+            .ConfigureAwait(false);
         if (providerAccountEntity is null)
         {
             throw new KeyNotFoundException($"Provider account '{providerAccount.Id}' was not found");
@@ -92,7 +97,8 @@ internal class ProviderAccountRepository : IProviderAccountRepository
     {
         Object[] keyValues = [id];
         ProviderAccountEntity? providerAccountEntity = await _dbContext.ProviderAccounts
-            .FindAsync(keyValues, cancellationToken);
+            .FindAsync(keyValues, cancellationToken)
+            .ConfigureAwait(false);
 
         if (providerAccountEntity is null)
         {

@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208040808_Initial";
+    public override string LastMigrationId => "20261223213404_AddSchedules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -78,6 +78,28 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ProviderAccounts");
             });
 
+        modelBuilder.Entity("Mauren.DynamicDns.Infrastructure.Persistence.Entities.ScheduleEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CronExpression")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("DomainId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DomainId", "CronExpression")
+                    .IsUnique();
+
+                b.ToTable("Schedules");
+            });
+
         modelBuilder.Entity("Mauren.DynamicDns.Infrastructure.Persistence.Entities.DomainEntity", b =>
             {
                 b.HasOne("Mauren.DynamicDns.Infrastructure.Persistence.Entities.ProviderAccountEntity", "Account")
@@ -87,6 +109,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Account");
+            });
+
+        modelBuilder.Entity("Mauren.DynamicDns.Infrastructure.Persistence.Entities.ScheduleEntity", b =>
+            {
+                b.HasOne("Mauren.DynamicDns.Infrastructure.Persistence.Entities.DomainEntity", "Domain")
+                    .WithMany()
+                    .HasForeignKey("DomainId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Domain");
             });
 #pragma warning restore 612, 618
     }

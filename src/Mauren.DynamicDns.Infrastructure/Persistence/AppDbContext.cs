@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Mauren.DynamicDns.Infrastructure.Persistence;
 
 /// <summary>
-///     Entity Framework Core database context for persisting <see cref="DomainEntity" /> and
-///     <see cref="ProviderAccountEntity" /> records.
+///     Entity Framework Core database context for persisting <see cref="DomainEntity" />,
+///     <see cref="ProviderAccountEntity" />, and <see cref="ScheduleEntity" /> records.
 /// </summary>
 internal class AppDbContext : DbContext
 {
@@ -26,6 +26,11 @@ internal class AppDbContext : DbContext
     ///     The set of persisted <see cref="ProviderAccountEntity" /> records.
     /// </summary>
     public DbSet<ProviderAccountEntity> ProviderAccounts => Set<ProviderAccountEntity>();
+
+    /// <summary>
+    ///     The set of persisted <see cref="ScheduleEntity" /> records.
+    /// </summary>
+    public DbSet<ScheduleEntity> Schedules => Set<ScheduleEntity>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)

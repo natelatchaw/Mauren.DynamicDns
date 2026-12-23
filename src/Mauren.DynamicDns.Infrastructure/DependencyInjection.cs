@@ -1,4 +1,6 @@
-﻿using Mauren.DynamicDns.Infrastructure;
+﻿using Mauren.DynamicDns.Application.Abstractions.Dns;
+using Mauren.DynamicDns.Infrastructure;
+using Mauren.DynamicDns.Infrastructure.DnsProviders;
 using Mauren.DynamicDns.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 
@@ -17,7 +19,7 @@ public static class InfrastructureExtensions
     /// <param name="configure">Callback that selects the DNS and public IP providers.</param>
     /// <returns>The same <paramref name="services" /> instance, for chaining.</returns>
     /// <exception cref="InvalidOperationException">
-    ///     No supported <see cref="DnsProvider" /> or <see cref="PublicIpProvider" /> was selected.
+    ///     No supported <see cref="PublicIpProvider" /> was selected.
     /// </exception>
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services,
         IConfiguration configuration, Action<DynamicDnsInfrastructureOptions>? configure)
@@ -28,16 +30,11 @@ public static class InfrastructureExtensions
         DynamicDnsInfrastructureOptions options = new();
         configure?.Invoke(options);
 
-        // Conditionally register DNS provider infrastructure
-        switch (options.DnsProvider)
-        {
-            case DnsProvider.Route53:
-                services.AddRoute53Infrastructure(configuration);
-                break;
+        // Register DNS provider factory
+        services.AddTransient<IDnsProviderFactory, DnsProviderFactory>();
 
-            default:
-                throw new InvalidOperationException($"A {nameof(DnsProvider)} must be specified.");
-        }
+        // Register DNS provider infrastructure
+        services.AddRoute53Infrastructure(configuration);
 
         // Conditionally register Public IP provider infrastructure
         switch (options.PublicIpProvider)

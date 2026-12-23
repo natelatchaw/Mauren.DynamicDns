@@ -28,12 +28,12 @@ public class Domain
 
         if (accountId == Guid.Empty)
         {
-            throw new ArgumentException("AccountId cannot be empty.", nameof(accountId));
+            throw new ArgumentException("Account ID cannot be empty.", nameof(accountId));
         }
 
         if (id == Guid.Empty)
         {
-            throw new ArgumentException("Id cannot be empty.", nameof(id));
+            throw new ArgumentException("ID cannot be empty.", nameof(id));
         }
 
         Id = id ?? Guid.CreateVersion7();
@@ -54,8 +54,12 @@ public class Domain
     ///     <see cref="ProviderAccount.Id" />, or <paramref name="id" /> is empty.
     /// </exception>
     /// <exception cref="ArgumentNullException"><paramref name="account" /> is <see langword="null" />.</exception>
-    public Domain(String name, ProviderAccount account, String? zoneId = null, Guid? id = null) : this(name,
-        (account ?? throw new ArgumentNullException(nameof(account))).Id, zoneId, id)
+    public Domain(String name, ProviderAccount account, String? zoneId = null, Guid? id = null) :
+        this(
+            name: name,
+            accountId: (account ?? throw new ArgumentNullException(nameof(account))).Id,
+            zoneId: zoneId,
+            id: id)
     {
         Account = account;
     }

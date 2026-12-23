@@ -1,20 +1,21 @@
-﻿using System.Net;
-using Mauren.DynamicDns.Core;
-using Microsoft.Extensions.Options;
+﻿using Mauren.DynamicDns.Application.Abstractions.Messaging;
+using Mauren.DynamicDns.Application.Features.Domains;
 using Quartz;
 
 namespace Mauren.DynamicDns.Host.Jobs;
 
 /// <summary>
-///     A Quartz job that looks up the host's public IP address and, when it differs from the configured DNS record,
-///     updates the record through the configured <see cref="IDnsProvider" />.
+///     A Quartz job that dispatches <see cref="SyncDnsRecordsCommand" /> to synchronize all configured DNS records
+///     with the host's current public IP address.
 /// </summary>
 public class UpdateDnsRecordJob : IJob
 {
+    public const String DomainIdKey = "DomainId";
+
     /// <summary>
-    ///     The provider used to read and update the DNS record.
+    ///     The CQRS dispatcher used to invoke <see cref="SyncDnsRecordsCommand" />.
     /// </summary>
-    private readonly IDnsProvider _dnsProvider;
+    private readonly IDispatcher _dispatcher;
 
     /// <summary>
     ///     The logger used for job execution diagnostics.
@@ -22,104 +23,58 @@ public class UpdateDnsRecordJob : IJob
     private readonly ILogger<UpdateDnsRecordJob> _logger;
 
     /// <summary>
-    ///     The configured domain name and schedule options.
-    /// </summary>
-    private readonly IOptions<DynamicDnsOptions> _options;
-
-    /// <summary>
-    ///     The provider used to discover the host's current public IP address.
-    /// </summary>
-    private readonly IPublicIpProvider _publicIpProvider;
-
-    /// <summary>
     ///     Initializes a new instance of the <see cref="UpdateDnsRecordJob" /> class.
     /// </summary>
     /// <param name="logger">The logger used for diagnostics.</param>
-    /// <param name="dnsProvider">The provider that reads and updates the DNS record.</param>
-    /// <param name="publicIpProvider">The provider that discovers the host's public IP address.</param>
-    /// <param name="options">The record name and schedule settings.</param>
-    public UpdateDnsRecordJob(ILogger<UpdateDnsRecordJob> logger, IDnsProvider dnsProvider,
-        IPublicIpProvider publicIpProvider, IOptions<DynamicDnsOptions> options)
+    /// <param name="dispatcher">The CQRS dispatcher used to run the DNS sync command.</param>
+    public UpdateDnsRecordJob(ILogger<UpdateDnsRecordJob> logger, IDispatcher dispatcher)
     {
         _logger = logger;
-        _dnsProvider = dnsProvider;
-        _publicIpProvider = publicIpProvider;
-        _options = options;
+        _dispatcher = dispatcher;
     }
 
     /// <summary>
-    ///     Compares the current public IP with the DNS record and updates the record when they differ
-    ///     (or when the record does not exist yet).
+    ///     Dispatches <see cref="SyncDnsRecordsCommand" /> to synchronize all persisted domains.
     /// </summary>
     /// <param name="context">The Quartz execution context for this run.</param>
     /// <param name="cancellationToken">A token used to cancel the run, for example on application shutdown.</param>
     /// <returns>A <see cref="ValueTask" /> representing the asynchronous job execution.</returns>
-    public async ValueTask Execute(IJobExecutionContext context,
-        CancellationToken cancellationToken = new())
+    async ValueTask IJob.Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
-        // Get the domain name to update from configuration options
-        String domainName = _options.Value.DomainName;
-
-        // Initialize variable for current IP address
-        IPAddress currentAddress;
-        try
+        if (!TryGetDomainId(context.MergedJobDataMap, out Guid domainId))
         {
-            // Get the current public IP address
-            currentAddress = await _publicIpProvider.GetPublicIpAsync(cancellationToken);
-
-            if (_logger.IsEnabled(LogLevel.Information))
-                _logger.Log(LogLevel.Information, "Determined current public IP address to be {Address}",
-                    currentAddress);
-        }
-        catch (Exception exception)
-        {
-            if (_logger.IsEnabled(LogLevel.Error))
-                _logger.Log(LogLevel.Error, exception, "Error getting current public IP address");
+            _logger.Log(LogLevel.Error, "DNS sync failed: Unknown domain id for key '{Key}'", DomainIdKey);
             return;
         }
 
-        IPAddress? existingAddress;
-        try
-        {
-            // Get the existing public IP address from the DNS provider
-            existingAddress =
-                await _dnsProvider.GetCurrentRecordIpAsync(domainName, currentAddress.AddressFamily, cancellationToken);
-        }
-        catch (Exception exception)
-        {
-            if (_logger.IsEnabled(LogLevel.Error))
-                _logger.Log(LogLevel.Error, exception, "Error getting current DNS record IP address");
-            return;
-        }
+        SyncDomainDnsRecordCommand command = new(domainId);
+        Result result = await _dispatcher
+            .DispatchAsync(command, cancellationToken)
+            .ConfigureAwait(false);
 
-        try
+        if (result.IsFailure)
         {
-            if (currentAddress.Equals(existingAddress))
+            _logger.LogError("DNS sync failed for {DomainId} ({Code}): {Message}", domainId, result.Error?.Code,
+                result.Error?.Message);
+        }
+    }
+
+    private static Boolean TryGetDomainId(JobDataMap dataMap, out Guid domainId)
+    {
+        if (dataMap.TryGetValue(DomainIdKey, out Object? value))
+        {
+            switch (value)
             {
-                if (_logger.IsEnabled(LogLevel.Information))
-                    _logger.Log(LogLevel.Information, "IP address for {Domain} matches {Address}", domainName,
-                        currentAddress);
+                case Guid guid when guid != Guid.Empty:
+                    domainId = guid;
+                    return true;
+                case String text when Guid.TryParse(text, out Guid parsed) && parsed != Guid.Empty:
+                    domainId = parsed;
+                    return true;
             }
-            else
-            {
-                if (_logger.IsEnabled(LogLevel.Information))
-                    _logger.Log(LogLevel.Information, "IP address for {Domain} does not match {Address}", domainName,
-                        currentAddress);
-
-                await _dnsProvider.UpdateRecordIpAsync(domainName, currentAddress, cancellationToken);
-
-                if (_logger.IsEnabled(LogLevel.Information))
-                    _logger.Log(LogLevel.Information, "IP address for {Domain} updated to {Address}", domainName,
-                        currentAddress);
-            }
-
-            if (_logger.IsEnabled(LogLevel.Information))
-                _logger.Log(LogLevel.Information, "Job completed for {Domain}", domainName);
         }
-        catch (Exception exception)
-        {
-            if (_logger.IsEnabled(LogLevel.Error))
-                _logger.Log(LogLevel.Error, exception, "Error updating DNS record");
-        }
+
+        domainId = Guid.Empty;
+        return false;
     }
 }

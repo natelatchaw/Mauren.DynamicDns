@@ -57,14 +57,19 @@ internal sealed class UpdateDomainCommandHandler : ICommandHandler<UpdateDomainC
     public async Task<Result> HandleAsync(UpdateDomainCommand command,
         CancellationToken cancellationToken = default)
     {
-        Domain? domain = await _domainRepository.GetByIdAsync(command.Id, cancellationToken);
+        Domain? domain = await _domainRepository
+            .GetByIdAsync(command.Id, cancellationToken)
+            .ConfigureAwait(false);
         if (domain is null)
         {
             Error error = Error.NotFound("Domain.NotFound", $"Domain '{command.Name}' was not found");
             return Result.Failure(error);
         }
 
-        if (!await _accountQueries.ExistsAsync(command.AccountId, cancellationToken))
+        Boolean accountExists = await _accountQueries
+            .ExistsAsync(command.AccountId, cancellationToken)
+            .ConfigureAwait(false);
+        if (!accountExists)
         {
             Error error = Error.NotFound("ProviderAccount.NotFound",
                 $"Provider account '{command.AccountId}' was not found");
@@ -72,7 +77,10 @@ internal sealed class UpdateDomainCommandHandler : ICommandHandler<UpdateDomainC
         }
 
         domain.Rename(command.Name);
-        if (await _domainQueries.ExistsByNameAsync(domain.Name, command.Id, cancellationToken))
+        Boolean duplicateExists = await _domainQueries
+            .ExistsByNameAsync(domain.Name, command.Id, cancellationToken)
+            .ConfigureAwait(false);
+        if (duplicateExists)
         {
             Error error = Error.Conflict("Domain.DuplicateName",
                 $"A domain named '{domain.Name}' already exists");
@@ -82,8 +90,12 @@ internal sealed class UpdateDomainCommandHandler : ICommandHandler<UpdateDomainC
         domain.ChangeAccountId(command.AccountId);
         domain.ChangeZoneId(command.ZoneId);
 
-        await _domainRepository.UpdateAsync(domain, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _domainRepository
+            .UpdateAsync(domain, cancellationToken)
+            .ConfigureAwait(false);
+        await _unitOfWork
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
         return Result.Success();
     }
 }

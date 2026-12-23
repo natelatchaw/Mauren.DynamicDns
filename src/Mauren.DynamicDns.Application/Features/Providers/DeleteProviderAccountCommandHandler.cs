@@ -50,7 +50,9 @@ internal sealed class DeleteProviderAccountCommandHandler : ICommandHandler<Dele
     async Task<Result> ICommandHandler<DeleteProviderAccountCommand>.HandleAsync(DeleteProviderAccountCommand command,
         CancellationToken cancellationToken)
     {
-        Boolean hasDomains = await _accountQueries.AnyForAccountAsync(command.Id, cancellationToken);
+        Boolean hasDomains = await _accountQueries
+            .AnyForAccountAsync(command.Id, cancellationToken)
+            .ConfigureAwait(false);
         if (hasDomains)
         {
             Error error = Error.Conflict("ProviderAccount.InUse",
@@ -58,14 +60,18 @@ internal sealed class DeleteProviderAccountCommandHandler : ICommandHandler<Dele
             return Result.Failure(error);
         }
 
-        Boolean wasDeleted = await _accountRepository.DeleteAsync(command.Id, cancellationToken);
+        Boolean wasDeleted = await _accountRepository
+            .DeleteAsync(command.Id, cancellationToken)
+            .ConfigureAwait(false);
         if (!wasDeleted)
         {
             Error error = Error.NotFound("ProviderAccount.NotFound", $"Provider account '{command.Id}' was not found");
             return Result.Failure(error);
         }
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _unitOfWork
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
         return Result.Success();
     }
 }

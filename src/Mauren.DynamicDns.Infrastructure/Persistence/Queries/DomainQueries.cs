@@ -34,7 +34,9 @@ internal sealed class DomainQueries : IDomainQueries
             .Select(domain => new DomainSummary(domain.Id, domain.Name,
                 new ProviderAccountSummary(domain.Account.Id, domain.Account.Name, domain.Account.ProviderType),
                 domain.ZoneId));
-        return await query.ToListAsync(cancellationToken);
+        return await query
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -46,7 +48,9 @@ internal sealed class DomainQueries : IDomainQueries
             .Select(domain => new DomainSummary(domain.Id, domain.Name,
                 new ProviderAccountSummary(domain.Account.Id, domain.Account.Name, domain.Account.ProviderType),
                 domain.ZoneId));
-        return await query.SingleOrDefaultAsync(cancellationToken);
+        return await query
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -64,6 +68,8 @@ internal sealed class DomainQueries : IDomainQueries
             query = query.Where(domain => domain.Id != excludeId.Value);
         }
 
-        return await query.AnyAsync(cancellationToken);
+        return await query
+            .AnyAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 }

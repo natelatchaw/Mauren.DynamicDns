@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Mauren.DynamicDns.Core.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -13,6 +14,12 @@ namespace Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 /// <seealso href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html" />
 public sealed class AwsSigV4Handler : DelegatingHandler
 {
+    /// <summary>
+    ///     The <see cref="HttpRequestOptionsKey{TValue}" /> used to pass per-request <see cref="Route53Credential" />
+    ///     instances into <see cref="AwsSigV4Handler" />.
+    /// </summary>
+    internal static readonly HttpRequestOptionsKey<Route53Credential> CredentialOptionKey = new("Route53.Credential");
+
     /// <summary>
     ///     The logger used to record signing and non-success response diagnostics.
     /// </summary>
@@ -57,13 +64,20 @@ public sealed class AwsSigV4Handler : DelegatingHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
+        if (!request.Options.TryGetValue(CredentialOptionKey, out Route53Credential? credential))
+        {
+            throw new InvalidOperationException("Route 53 request is missing per-request credentials");
+        }
+
         DateTimeOffset now = _timeProvider.GetUtcNow();
         String amzDate = now.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         String dateStamp = now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
         Byte[] body = request.Content switch
         {
-            { } httpContent => await httpContent.ReadAsByteArrayAsync(cancellationToken),
+            { } httpContent => await httpContent
+                .ReadAsByteArrayAsync(cancellationToken)
+                .ConfigureAwait(false),
             null => []
         };
         String payloadHash = Hex(SHA256.HashData(body));
@@ -99,7 +113,7 @@ public sealed class AwsSigV4Handler : DelegatingHandler
         Byte[] requestHash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalRequest));
         String stringToSign = String.Join('\n', "AWS4-HMAC-SHA256", amzDate, scope, Hex(requestHash));
 
-        Byte[] secret = Encoding.UTF8.GetBytes("AWS4" + options.SecretAccessKey);
+        Byte[] secret = Encoding.UTF8.GetBytes("AWS4" + credential.SecretAccessKey);
         Byte[] dateKey = Hmac(secret, dateStamp);
         Byte[] regionKey = Hmac(dateKey, options.Region);
         Byte[] serviceKey = Hmac(regionKey, options.Service);
@@ -108,13 +122,17 @@ public sealed class AwsSigV4Handler : DelegatingHandler
         String signature = Hex(signatureBytes);
 
         String authorizationValue =
-            $"AWS4-HMAC-SHA256 Credential={options.AccessKeyId}/{scope}, SignedHeaders={signedHeaders}, Signature={signature}";
+            $"AWS4-HMAC-SHA256 Credential={credential.AccessKeyId}/{scope}, SignedHeaders={signedHeaders}, Signature={signature}";
         request.Headers.TryAddWithoutValidation("Authorization", authorizationValue);
 
-        HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+        HttpResponseMessage response = await base
+            .SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
         if (response.IsSuccessStatusCode) return response;
 
-        String responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+        String responseBody = await response.Content
+            .ReadAsStringAsync(cancellationToken)
+            .ConfigureAwait(false);
         _logger.LogWarning("{Method} {Uri} returned {StatusCode}: {Body}", request.Method, uri,
             (Int32)response.StatusCode, responseBody);
         return response;

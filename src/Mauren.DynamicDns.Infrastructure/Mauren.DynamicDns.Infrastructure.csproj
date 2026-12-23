@@ -18,6 +18,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Mauren.DynamicDns.Tests"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <Folder Include="Persistence\Migrations\"/>
     </ItemGroup>
 
