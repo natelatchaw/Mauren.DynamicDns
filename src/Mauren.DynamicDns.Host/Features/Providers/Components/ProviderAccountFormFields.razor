@@ -1,0 +1,44 @@
+﻿@using Mauren.DynamicDns.Host.Features.Providers.Cloudflare
+@using Mauren.DynamicDns.Host.Features.Providers.Route53
+<fieldset disabled="@IsDisabled" class="d-flex flex-column gap-3">
+
+    @* Shared fields across all providers *@
+    <div>
+        <div class="input-group">
+            <div class="form-floating">
+                <InputText id="provider-account-name" class="form-control" @bind-Value="Model.Name"/>
+                <label for="provider-account-name">Account Name</label>
+            </div>
+        </div>
+        <ValidationMessage For="() => Model.Name" class="text-danger small"/>
+    </div>
+
+    @* Provider-specific fieldset component *@
+    @switch (Model)
+    {
+        case Route53AccountFormModel route53:
+            <Route53CredentialFields Model="route53"/>
+            break;
+        case CloudflareAccountFormModel cloudflare:
+            <CloudflareCredentialFields Model="cloudflare"/>
+            break;
+    }
+
+</fieldset>
+
+@code {
+
+    /// <summary>
+    ///     The form model bound to the shared account fields and provider-specific credential fields.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public required ProviderAccountFormModel Model { get; set; }
+
+    /// <summary>
+    ///     Indicates whether all form inputs within the fieldset are disabled.
+    /// </summary>
+    [Parameter]
+    public bool IsDisabled { get; set; }
+
+}

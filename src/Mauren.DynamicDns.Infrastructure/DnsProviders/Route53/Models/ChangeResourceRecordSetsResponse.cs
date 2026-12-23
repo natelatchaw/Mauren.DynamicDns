@@ -31,7 +31,7 @@ public sealed class ChangeInfo
     [XmlElement("Status", Namespace = Route53Xml.Namespace)]
     public String Status { get; set; } = String.Empty;
 
-    /// <summary>When Route 53 received the change, as deserialized (the <c>DateTime.Kind</c> is local).</summary>
+    /// <summary>When Route 53 received the change, as deserialized (the <see cref="DateTime.Kind" /> is local).</summary>
     [XmlElement("SubmittedAt", Namespace = Route53Xml.Namespace)]
     public DateTime SubmittedAt { get; set; }
 

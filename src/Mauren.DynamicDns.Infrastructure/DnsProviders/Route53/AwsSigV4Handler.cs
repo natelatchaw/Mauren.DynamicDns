@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Mauren.DynamicDns.Core.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -13,81 +14,125 @@ namespace Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 /// <seealso href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html" />
 public sealed class AwsSigV4Handler : DelegatingHandler
 {
+    /// <summary>
+    ///     The <see cref="HttpRequestOptionsKey{TValue}" /> used to pass per-request <see cref="Route53Credential" />
+    ///     instances into <see cref="AwsSigV4Handler" />.
+    /// </summary>
+    internal static readonly HttpRequestOptionsKey<Route53Credential> CredentialOptionKey = new("Route53.Credential");
+
+    /// <summary>
+    ///     The logger used to record signing and non-success response diagnostics.
+    /// </summary>
     private readonly ILogger<AwsSigV4Handler> _logger;
-    private readonly AwsSigV4Options _options;
+
+    /// <summary>
+    ///     The options monitor providing the current AWS credentials, region, and service settings used to sign requests.
+    /// </summary>
+    private readonly IOptionsMonitor<AwsSigV4Options> _optionsMonitor;
+
+    /// <summary>
+    ///     The time provider used to obtain the UTC timestamp for SigV4 request signing.
+    /// </summary>
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="AwsSigV4Handler" /> class.
     /// </summary>
     /// <param name="logger">The logger used for diagnostics.</param>
-    /// <param name="options">The credentials, region and service name used to sign requests.</param>
-    public AwsSigV4Handler(ILogger<AwsSigV4Handler> logger, IOptions<AwsSigV4Options> options)
+    /// <param name="optionsMonitor">The options monitor providing credentials, region, and service settings used to sign requests.</param>
+    /// <param name="timeProvider">
+    ///     Optional <see cref="TimeProvider" /> used to obtain the signing timestamp; defaults to <see cref="TimeProvider.System" />.
+    /// </param>
+    public AwsSigV4Handler(ILogger<AwsSigV4Handler> logger, IOptionsMonitor<AwsSigV4Options> optionsMonitor,
+        TimeProvider? timeProvider = null)
     {
         _logger = logger;
-        _options = options.Value;
+        _optionsMonitor = optionsMonitor;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
     ///     Adds the <c>x-amz-date</c>, <c>x-amz-content-sha256</c>, optional <c>x-amz-security-token</c> and
     ///     <c>Authorization</c> headers to <paramref name="request" />, then forwards it to the inner handler.
     /// </summary>
-    /// <param name="request">The request to sign. Its <see cref="HttpRequestMessage.RequestUri" /> must be set.</param>
+    /// <param name="request">The request to sign. Its <see cref="HttpRequestMessage.RequestUri" /> must be an absolute URI.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The response from the inner handler.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     <paramref name="request" /> does not have an absolute <see cref="HttpRequestMessage.RequestUri" />.
+    /// </exception>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        DateTime now = DateTime.UtcNow;
+        if (!request.Options.TryGetValue(CredentialOptionKey, out Route53Credential? credential))
+        {
+            throw new InvalidOperationException("Route 53 request is missing per-request credentials");
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
         String amzDate = now.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         String dateStamp = now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
         Byte[] body = request.Content switch
         {
-            { } httpContent => await httpContent.ReadAsByteArrayAsync(cancellationToken),
+            { } httpContent => await httpContent
+                .ReadAsByteArrayAsync(cancellationToken)
+                .ConfigureAwait(false),
             null => []
         };
         String payloadHash = Hex(SHA256.HashData(body));
-        Uri uri = request.RequestUri ??
-                  throw new InvalidOperationException("The request must have an absolute RequestUri to be signed.");
+        Uri uri = request.RequestUri switch
+        {
+            { IsAbsoluteUri: true } value => value,
+            _ => throw new InvalidOperationException("The request must have an absolute RequestUri to be signed.")
+        };
 
-        request.Headers.Host = uri.Host;
+        AwsSigV4Options options = _optionsMonitor.CurrentValue;
+
+        // Omit default ports, preserve non-default ports, exclude `user:pass@`, keep IPv6 brackets (vs `Uri.Host`)
+        String host = uri.Authority;
+        request.Headers.Host = host;
         request.Headers.TryAddWithoutValidation("x-amz-date", amzDate);
         request.Headers.TryAddWithoutValidation("x-amz-content-sha256", payloadHash);
-        if (!String.IsNullOrEmpty(_options.SessionToken))
-            request.Headers.TryAddWithoutValidation("x-amz-security-token", _options.SessionToken);
+        if (!String.IsNullOrEmpty(options.SessionToken))
+            request.Headers.TryAddWithoutValidation("x-amz-security-token", options.SessionToken);
 
         // Signed headers: host + x-amz-* (lowercase, sorted)
         SortedDictionary<String, String> headers = new(StringComparer.Ordinal)
         {
-            ["host"] = uri.Host,
+            ["host"] = host,
             ["x-amz-content-sha256"] = payloadHash,
             ["x-amz-date"] = amzDate
         };
-        if (!String.IsNullOrEmpty(_options.SessionToken)) headers["x-amz-security-token"] = _options.SessionToken;
+        if (!String.IsNullOrEmpty(options.SessionToken)) headers["x-amz-security-token"] = options.SessionToken;
 
         String canonicalRequest =
             GetCanonicalRequest(request.Method, uri, headers, payloadHash, out String signedHeaders);
 
-        String scope = String.Join('/', dateStamp, _options.Region, _options.Service, "aws4_request");
+        String scope = String.Join('/', dateStamp, options.Region, options.Service, "aws4_request");
         Byte[] requestHash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalRequest));
         String stringToSign = String.Join('\n', "AWS4-HMAC-SHA256", amzDate, scope, Hex(requestHash));
 
-        Byte[] secret = Encoding.UTF8.GetBytes("AWS4" + _options.SecretAccessKey);
+        Byte[] secret = Encoding.UTF8.GetBytes("AWS4" + credential.SecretAccessKey);
         Byte[] dateKey = Hmac(secret, dateStamp);
-        Byte[] regionKey = Hmac(dateKey, _options.Region);
-        Byte[] serviceKey = Hmac(regionKey, _options.Service);
+        Byte[] regionKey = Hmac(dateKey, options.Region);
+        Byte[] serviceKey = Hmac(regionKey, options.Service);
         Byte[] signingKey = Hmac(serviceKey, "aws4_request");
         Byte[] signatureBytes = Hmac(signingKey, stringToSign);
         String signature = Hex(signatureBytes);
 
         String authorizationValue =
-            $"AWS4-HMAC-SHA256 Credential={_options.AccessKeyId}/{scope}, SignedHeaders={signedHeaders}, Signature={signature}";
+            $"AWS4-HMAC-SHA256 Credential={credential.AccessKeyId}/{scope}, SignedHeaders={signedHeaders}, Signature={signature}";
         request.Headers.TryAddWithoutValidation("Authorization", authorizationValue);
 
-        HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+        HttpResponseMessage response = await base
+            .SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
         if (response.IsSuccessStatusCode) return response;
 
-        String responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+        String responseBody = await response.Content
+            .ReadAsStringAsync(cancellationToken)
+            .ConfigureAwait(false);
         _logger.LogWarning("{Method} {Uri} returned {StatusCode}: {Body}", request.Method, uri,
             (Int32)response.StatusCode, responseBody);
         return response;

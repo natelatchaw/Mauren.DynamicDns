@@ -1,0 +1,79 @@
+﻿<div class="d-flex flex-row flex-lg-column flex-fill">
+
+    <div class="d-none d-lg-flex align-items-center gap-2 mb-2 px-2">
+
+        @if (!String.IsNullOrWhiteSpace(Icon))
+        {
+            <i class="bi bi-@Icon fs-5" aria-hidden="true"></i>
+        }
+
+        @if (!String.IsNullOrWhiteSpace(Title))
+        {
+            <span class="fs-5 fw-semibold">@Title</span>
+        }
+        else
+        {
+            <span class="fs-5 text-muted">No Title Provided</span>
+        }
+
+    </div>
+
+    @if (ChildContent is not null)
+    {
+        <div class="me-auto me-lg-0 mb-lg-auto">
+
+            <div class="d-none d-lg-block border-top my-2"></div>
+
+            <ul class="nav nav-pills flex-row flex-lg-column gap-1">
+
+                @ChildContent
+
+            </ul>
+
+        </div>
+    }
+
+    @if (Footer is not null)
+    {
+        <div class="ms-auto ms-lg-0 mt-lg-auto">
+
+            <div class="d-none d-lg-block border-top my-2"></div>
+
+            <ul class="nav nav-pills flex-row flex-lg-column gap-1">
+
+                @Footer
+
+            </ul>
+
+        </div>
+    }
+
+</div>
+
+@code {
+
+    /// <summary>
+    ///     The heading displayed at the top of the sidebar navigation menu.
+    /// </summary>
+    [Parameter]
+    public String? Title { get; set; }
+
+    /// <summary>
+    ///     The optional Bootstrap Icons name (without the <c>bi-</c> prefix) shown next to <see cref="Title" />.
+    /// </summary>
+    [Parameter]
+    public String? Icon { get; set; }
+
+    /// <summary>
+    ///     The navigation items (such as <see cref="SidebarLink" /> components) rendered inside the sidebar list.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    ///     The optional navigation items rendered at the trailing end (or bottom on large viewports) of the sidebar.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+}

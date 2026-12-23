@@ -1,0 +1,28 @@
+﻿<tr class="align-middle">
+    @ChildContent
+    @if (Actions is not null)
+    {
+        <td class="text-nowrap" style="width: 1%;">
+            <div class="d-flex flex-row gap-2">
+                @Actions
+            </div>
+        </td>
+    }
+</tr>
+
+@code {
+
+    /// <summary>
+    ///     The <see cref="TableColumn" /> cells rendered inside this table row.
+    /// </summary>
+    [Parameter]
+    [EditorRequired]
+    public required RenderFragment ChildContent { get; set; }
+
+    /// <summary>
+    ///     Optional action controls rendered in a shrink-wrapped trailing cell aligned to the right edge of the table.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+}

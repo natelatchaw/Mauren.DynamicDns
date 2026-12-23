@@ -1,0 +1,44 @@
+﻿@if (ChildContent is not null)
+{
+    <div class="alert alert-@Variant @DismissibleClass" role="alert">
+
+        @ChildContent
+
+        @if (IsDismissible)
+        {
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        }
+
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    ///     The Bootstrap alert color variant (for example <c>info</c>, <c>success</c>, or <c>danger</c>).
+    /// </summary>
+    [Parameter]
+    public String Variant { get; set; } = "info";
+
+    /// <summary>
+    ///     Whether the alert renders a close button that allows the user to dismiss it.
+    /// </summary>
+    [Parameter]
+    public Boolean IsDismissible { get; set; }
+
+    /// <summary>
+    ///     The message content rendered inside the alert container.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    ///     Computes the Bootstrap CSS classes required when <see cref="IsDismissible" /> is enabled.
+    /// </summary>
+    private String DismissibleClass => IsDismissible switch
+    {
+            true => "alert-dismissible fade show",
+            false => String.Empty,
+    };
+
+}

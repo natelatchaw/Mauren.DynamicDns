@@ -1,0 +1,287 @@
+﻿@using System.ComponentModel.DataAnnotations
+@using Mauren.DynamicDns.Application.Abstractions.Messaging
+@using Mauren.DynamicDns.Application.Features.Domains
+@using Mauren.DynamicDns.Application.Features.Schedules
+@attribute [Route(Routes.Domains.SchedulesTemplate)]
+@inject IDispatcher Dispatcher
+
+<PageTitle>Schedules</PageTitle>
+
+<div class="d-flex flex-column gap-3">
+
+    <div class="d-flex flex-row gap-3 justify-content-between align-items-end">
+
+        <div class="d-flex flex-column gap-1">
+            <h1 class="h3 mb-0">
+                @if (String.IsNullOrWhiteSpace(_domainName))
+                {
+                    <span>Schedules</span>
+                }
+                else
+                {
+                    <span>Schedules for @_domainName</span>
+                }
+            </h1>
+            <p class="text-body-secondary mb-0">
+                Configure Quartz cron expressions for this domain. Domains with no schedules are inactive.
+            </p>
+        </div>
+
+        <div class="d-flex flex-column gap-1 align-items-end">
+            <a class="btn btn-outline-secondary" href="@Routes.Domains.Root">Back to Domains</a>
+        </div>
+
+    </div>
+
+    @if (!String.IsNullOrWhiteSpace(_successMessage))
+    {
+        <Alert Variant="success" IsDismissible="true">@_successMessage</Alert>
+    }
+
+    @if (!String.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <Alert Variant="danger" IsDismissible="true">@_errorMessage</Alert>
+    }
+
+    @if (AddModel is not null)
+    {
+        <EditForm FormName="@AddFormName" Model="AddModel" OnValidSubmit="HandleAddSubmitAsync"
+                  class="border rounded-3 p-3 d-flex flex-column gap-3">
+
+            <DataAnnotationsValidator/>
+
+            <div class="d-flex flex-column flex-md-row gap-2 align-items-md-end">
+                <div class="flex-grow-1">
+                    <label class="form-label" for="cron-expression">Cron Expression</label>
+                    <InputText id="cron-expression" class="form-control" @bind-Value="AddModel.CronExpression"
+                               placeholder="0 */5 * * * ?"/>
+                    <ValidationMessage For="() => AddModel.CronExpression"/>
+                </div>
+
+                <div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-plus"></i>
+                        Add Schedule
+                    </button>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="text-body-secondary small">Suggestions:</span>
+                @foreach ((String label, String cron) in Presets)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill"
+                            title="@cron"
+                            onclick="const input = document.getElementById('cron-expression'); if (input) { input.value = '@cron'; input.focus(); }">
+                        @label
+                    </button>
+                }
+                <a class="btn btn-sm btn-outline-info rounded-pill"
+                   href="https://www.quartz-scheduler.net/documentation/quartz-4.x/tutorial/crontriggers.html"
+                   target="_blank" rel="noopener noreferrer">
+                    <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>
+                    Quartz Cron Docs
+                </a>
+            </div>
+
+        </EditForm>
+    }
+
+    <div class="border rounded-3 overflow-auto">
+        <Table HasActions="true">
+            <TableHeader>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Cron Expression</TableColumn>
+            </TableHeader>
+            <TableBody>
+                @if (_entries.Count == 0)
+                {
+                    <TableRow>
+                        <ChildContent>
+                            <TableColumn>
+                                <span class="text-body-secondary">No schedules configured. This domain is currently inactive.</span>
+                            </TableColumn>
+                        </ChildContent>
+                        <Actions></Actions>
+                    </TableRow>
+                }
+                else
+                {
+                    @foreach (ScheduleSummary entry in _entries)
+                    {
+                        String deleteFormName = $"delete-schedule-{entry.Id}";
+                        <TableRow>
+                            <ChildContent>
+                                <TableColumn Scope="TableColumn.ColumnScope.Row">
+                                    <code>@entry.CronExpression</code>
+                                </TableColumn>
+                            </ChildContent>
+                            <Actions>
+                                <EditForm FormName="@deleteFormName" Model="entry"
+                                          OnSubmit="@(() => HandleDeleteSubmitAsync(entry.Id))"
+                                          class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                </EditForm>
+                            </Actions>
+                        </TableRow>
+                    }
+                }
+            </TableBody>
+        </Table>
+    </div>
+
+</div>
+
+@code {
+
+    /// <summary>
+    ///     Common Quartz cron schedule presets offered as quick-fill suggestion chips.
+    /// </summary>
+    private static readonly (String Label, String CronExpression)[] Presets =
+    [
+            ("Every minute", "0 * * * * ?"),
+            ("Every 5 minutes", "0 */5 * * * ?"),
+            ("Every 15 minutes", "0 */15 * * * ?"),
+            ("Every hour", "0 0 * * * ?"),
+            ("Every 12 hours", "0 0 */12 * * ?"),
+            ("Daily at midnight", "0 0 0 * * ?"),
+            ("Tuesdays at 9:00 AM", "0 0 9 ? * TUE"),
+    ];
+
+    /// <summary>
+    ///     The unique identifier of the domain captured from the route template.
+    /// </summary>
+    [Parameter]
+    public Guid Id { get; set; }
+
+    /// <summary>
+    ///     The loaded list of configured schedules displayed in the table.
+    /// </summary>
+    private readonly List<ScheduleSummary> _entries = [];
+
+    /// <summary>
+    ///     The display name of the domain being configured, when loaded.
+    /// </summary>
+    private String? _domainName;
+
+    /// <summary>
+    ///     Optional feedback message shown in a success alert banner.
+    /// </summary>
+    private String? _successMessage;
+
+    /// <summary>
+    ///     Optional error message shown in a danger alert banner when loading or updating fails.
+    /// </summary>
+    private String? _errorMessage;
+
+    /// <summary>
+    ///     Gets the static SSR form handler name for adding a schedule.
+    /// </summary>
+    private String AddFormName => "add-schedule";
+
+    /// <summary>
+    ///     Gets or sets the form model bound to the add-schedule form submission.
+    /// </summary>
+    [SupplyParameterFromForm(FormName = "add-schedule")]
+    private AddScheduleFormModel? AddModel { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        AddModel ??= new AddScheduleFormModel();
+        await LoadDomainAsync();
+        await LoadEntriesAsync();
+    }
+
+    /// <summary>
+    ///     Dispatches <see cref="GetDomainSummaryQuery" /> to populate <see cref="_domainName" />.
+    /// </summary>
+    private async Task LoadDomainAsync()
+    {
+        Result<DomainSummary> domainResult = await Dispatcher.DispatchAsync(new GetDomainSummaryQuery(Id));
+        if (domainResult.TryGetValue(out DomainSummary? domain) && domain is not null)
+        {
+            _domainName = domain.Name;
+        }
+    }
+
+    /// <summary>
+    ///     Dispatches <see cref="GetDomainSchedulesQuery" /> to populate <see cref="_entries" />.
+    /// </summary>
+    private async Task LoadEntriesAsync()
+    {
+        _errorMessage = null;
+        _entries.Clear();
+
+        Result<IReadOnlyCollection<ScheduleSummary>> result = await Dispatcher
+                .DispatchAsync(new GetDomainSchedulesQuery(Id));
+
+        if (result.Error is { } error)
+        {
+            _errorMessage = error.Message;
+            return;
+        }
+
+        result.TryGetValue(out IReadOnlyCollection<ScheduleSummary>? entries);
+        foreach (ScheduleSummary entry in entries ?? [])
+        {
+            _entries.Add(entry);
+        }
+    }
+
+    /// <summary>
+    ///     Dispatches <see cref="CreateScheduleCommand" /> for the submitted cron expression and refreshes the list.
+    /// </summary>
+    private async Task HandleAddSubmitAsync()
+    {
+        _successMessage = null;
+        _errorMessage = null;
+
+        Result<Guid> result = await Dispatcher.DispatchAsync(
+                new CreateScheduleCommand(Id, AddModel!.CronExpression));
+
+        if (result.Error is { } error)
+        {
+            _errorMessage = error.Message;
+            return;
+        }
+
+        AddModel = new AddScheduleFormModel();
+        _successMessage = "Schedule added.";
+        await LoadEntriesAsync();
+    }
+
+    /// <summary>
+    ///     Dispatches <see cref="DeleteScheduleCommand" /> for the selected schedule and refreshes the list.
+    /// </summary>
+    /// <param name="scheduleId">The unique identifier of the schedule to delete.</param>
+    private async Task HandleDeleteSubmitAsync(Guid scheduleId)
+    {
+        _successMessage = null;
+        _errorMessage = null;
+
+        Result result = await Dispatcher.DispatchAsync(new DeleteScheduleCommand(scheduleId));
+
+        if (result.Error is { } error)
+        {
+            _errorMessage = error.Message;
+            return;
+        }
+
+        _successMessage = "Schedule deleted.";
+        await LoadEntriesAsync();
+    }
+
+    /// <summary>
+    ///     Form model for adding a new Quartz cron schedule to a domain.
+    /// </summary>
+    private sealed class AddScheduleFormModel
+    {
+        /// <summary>
+        ///     Gets or sets the Quartz cron expression entered by the user.
+        /// </summary>
+        [Required(ErrorMessage = "A cron expression is required.")]
+        [MaxLength(128, ErrorMessage = "Cron expression must be 128 characters or fewer.")]
+        public String CronExpression { get; set; } = String.Empty;
+    }
+
+}

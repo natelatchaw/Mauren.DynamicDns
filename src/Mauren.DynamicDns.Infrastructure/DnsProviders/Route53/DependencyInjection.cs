@@ -1,7 +1,9 @@
 ﻿using Mauren.Api.Client.Authentication;
 using Mauren.DynamicDns.Core;
+using Mauren.DynamicDns.Core.Entities;
 using Mauren.DynamicDns.Infrastructure.DnsProviders.Route53;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -11,7 +13,9 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class Route53InfrastructureExtensions
 {
     /// <summary>
-    ///     Registers the Route 53 options, the SigV4 signing handler and the Route 53 API client.
+    ///     Registers the Route 53 options, the SigV4 signing handler, <see cref="TimeProvider.System" />, the Route 53 API client,
+    ///     and the <see cref="Route53DnsProvider" /> implementation of <see cref="IDnsProvider" />
+    ///     (both unkeyed and keyed under <see cref="ProviderType.Route53" />).
     /// </summary>
     /// <param name="services">The service collection to add registrations to.</param>
     /// <param name="configuration">
@@ -20,17 +24,12 @@ public static class Route53InfrastructureExtensions
     ///     <see cref="AwsSigV4Options.SectionName" />.
     /// </param>
     /// <returns>The same <paramref name="services" /> instance, for chaining.</returns>
-    /// <remarks>
-    ///     <see cref="Route53Options" /> is validated on application start, so a missing zone ID fails fast.
-    /// </remarks>
     public static IServiceCollection AddRoute53Infrastructure(this IServiceCollection services,
         IConfiguration configuration)
     {
         // Add Route53 zone options and validate on start
         services.AddOptions<Route53Options>()
-            .Bind(configuration.GetRequiredSection(Route53Options.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
+            .Bind(configuration.GetRequiredSection(Route53Options.SectionName));
 
         // Add AWS SigV4 options and bind to configuration
         services.AddOptions<AwsSigV4Options>().Bind(configuration.GetSection(AwsSigV4Options.SectionName));
@@ -41,8 +40,11 @@ public static class Route53InfrastructureExtensions
         services.AddApiClient<Route53Client, EmptyCredential, EmptyAuthenticationState>(configuration)
             .AddHttpMessageHandler<AwsSigV4Handler>();
 
+        // Add Time Provider
+        services.TryAddSingleton(TimeProvider.System);
+
         // Add Route53 DNS provider service
-        services.AddTransient<IDnsProvider, Route53DnsProvider>();
+        services.AddKeyedTransient<IDnsProvider, Route53DnsProvider>(ProviderType.Route53);
 
         return services;
     }

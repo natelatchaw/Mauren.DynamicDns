@@ -15,7 +15,8 @@ public sealed class Route53Options
     /// <summary>
     ///     The Route 53 hosted zone ID that contains the record to update (e.g. <c>Z0123456789ABCDEFGHIJ</c>).
     /// </summary>
-    [Required]
+    //[Required]
+    [Obsolete(message: "Use per-request credentials instead", error: true)]
     public String ZoneId { get; init; } = String.Empty;
 
     /// <summary>

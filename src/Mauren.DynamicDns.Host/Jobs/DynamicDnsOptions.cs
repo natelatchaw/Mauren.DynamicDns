@@ -1,6 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-
-namespace Mauren.DynamicDns.Host.Jobs;
+﻿namespace Mauren.DynamicDns.Host.Jobs;
 
 /// <summary>
 ///     Settings for the scheduled <see cref="UpdateDnsRecordJob" />.
@@ -16,7 +14,7 @@ public class DynamicDnsOptions
     ///     The fully qualified name of the DNS record to keep in sync with the host's public IP
     ///     (for example <c>home.example.com</c>).
     /// </summary>
-    [Required]
+    [Obsolete(message: "Use per-credentials instead", error: true)]
     public String DomainName { get; init; } = String.Empty;
 
     /// <summary>

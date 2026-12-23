@@ -13,11 +13,15 @@ public sealed class AwsSigV4Options
     /// <summary>
     ///     The AWS access key ID.
     /// </summary>
+    //[Required]
+    [Obsolete(message: "Use per-request credentials instead", error: true)]
     public String AccessKeyId { get; init; } = String.Empty;
 
     /// <summary>
     ///     The AWS secret access key used to derive the signing key.
     /// </summary>
+    //[Required]
+    [Obsolete(message: "Use per-request credentials instead", error: true)]
     public String SecretAccessKey { get; init; } = String.Empty;
 
     /// <summary>

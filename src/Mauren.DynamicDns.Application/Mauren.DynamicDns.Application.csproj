@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Mauren.DynamicDns.Tests"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Mauren.DynamicDns.Core\Mauren.DynamicDns.Core.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Folder Include="Features\Settings\"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Quartz" Version="4.9.2"/>
+    </ItemGroup>
+
+</Project>

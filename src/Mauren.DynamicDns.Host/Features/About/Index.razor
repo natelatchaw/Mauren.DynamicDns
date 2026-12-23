@@ -1,0 +1,83 @@
+@using System.Reflection
+@using System.Runtime.InteropServices
+@using Microsoft.Data.Sqlite
+@using Microsoft.EntityFrameworkCore
+@using Quartz
+@attribute [Route(Routes.About.Root)]
+@inject IWebHostEnvironment Environment
+
+<PageTitle>About</PageTitle>
+
+<div class="d-flex flex-column gap-3">
+
+    <div class="d-flex flex-column gap-1">
+        <h1 class="h3 mb-0">About Mauren.DynamicDns</h1>
+        <p class="text-body-secondary mb-0">
+            Application, runtime, and dependency version information.
+        </p>
+    </div>
+
+    <div class="border rounded-3 overflow-auto">
+        <Table>
+            <TableHeader>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column" class="text-nowrap"
+                             style="width: 1%;">Component
+                </TableColumn>
+                <TableColumn IsHeader="true" Scope="TableColumn.ColumnScope.Column">Version / Value</TableColumn>
+            </TableHeader>
+            <TableBody>
+                @foreach ((String name, String value) in _entries)
+                {
+                    <TableRow>
+                        <TableColumn Scope="TableColumn.ColumnScope.Row" class="text-nowrap"
+                                     style="width: 1%;">@name</TableColumn>
+                        <TableColumn><code>@value</code></TableColumn>
+                    </TableRow>
+                }
+            </TableBody>
+        </Table>
+    </div>
+
+</div>
+
+@code {
+
+    /// <summary>
+    ///     The collected application, runtime, and library version entries displayed in the table.
+    /// </summary>
+    private readonly List<(String Name, String Value)> _entries = [];
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        _entries.Clear();
+        _entries.Add(("Application", GetAssemblyVersion(typeof(Program).Assembly)));
+        _entries.Add(("Environment", Environment.EnvironmentName));
+        _entries.Add((".NET Runtime", RuntimeInformation.FrameworkDescription));
+        _entries.Add(("Operating System", $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})"));
+        _entries.Add(("Quartz.NET", GetAssemblyVersion(typeof(IScheduler).Assembly)));
+        _entries.Add(("Entity Framework Core", GetAssemblyVersion(typeof(DbContext).Assembly)));
+        _entries.Add(("Microsoft.Data.Sqlite", GetAssemblyVersion(typeof(SqliteConnection).Assembly)));
+    }
+
+    /// <summary>
+    ///     Resolves the informational or assembly version string for the specified <paramref name="assembly" />.
+    /// </summary>
+    /// <param name="assembly">The assembly whose version should be read.</param>
+    /// <returns>The informational version, assembly version, or <c>Unknown</c> when unavailable.</returns>
+    private static String GetAssemblyVersion(Assembly assembly)
+    {
+        String? informational = assembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+                .InformationalVersion;
+
+        if (!String.IsNullOrWhiteSpace(informational))
+        {
+            Int32 plusIndex = informational.IndexOf('+');
+            return plusIndex >= 0 ? informational[..plusIndex] : informational;
+        }
+
+        return assembly.GetName().Version?.ToString() ?? "Unknown";
+    }
+
+}
